@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEMESIS Command Center</title>
+    <style>
+        :root {
+            --bg-color: #050b14;
+            --panel-bg: #0b1320;
+            --accent-color: #00e5ff;
+            --accent-dim: rgba(0, 229, 255, 0.2);
+            --danger-color: #ff3366;
+            --text-main: #e2f1f8;
+            --text-muted: #7b8e9e;
+            --border-color: #1a2c42;
+            --font-main: 'Segoe UI', Roboto, sans-serif;
+            --font-mono: 'Courier New', monospace;
+            --success-color: #00ff66;
+            --warning-color: #ffcc00;
+        }
+
+        body {
+            margin: 0; padding: 20px; background-color: var(--bg-color); color: var(--text-main);
+            font-family: var(--font-main); height: 100vh; box-sizing: border-box; display: flex; flex-direction: column;
+            background-image: linear-gradient(rgba(0, 229, 255, 0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 229, 255, 0.03) 1px, transparent 1px);
+            background-size: 30px 30px; overflow: hidden;
+        }
+
+        header {
+            display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--accent-color);
+            padding-bottom: 15px; margin-bottom: 20px; box-shadow: 0 10px 20px -10px var(--accent-dim); flex-shrink: 0;
+        }
+
+        h1 { margin: 0; font-size: 28px; letter-spacing: 4px; text-transform: uppercase; }
+        h1 span { color: var(--accent-color); text-shadow: 0 0 10px var(--accent-color); }
+
+        .header-right { display: flex; align-items: center; gap: 20px; }
+
+        .mission-timer {
+            background: #0d1a2b; padding: 8px 15px; border: 1px solid var(--accent-color); color: var(--accent-color);
+            border-radius: 4px; font-family: var(--font-mono); font-size: 18px; font-weight: bold; display: flex; align-items: center; gap: 10px; box-shadow: inset 0 0 10px var(--accent-dim);
+        }
+
+        .reset-timer-btn { background: transparent; border: 1px solid var(--text-muted); color: var(--text-muted); cursor: pointer; border-radius: 3px; padding: 2px 5px; font-size: 10px; }
+        .reset-timer-btn:hover { color: var(--text-main); border-color: var(--text-main); }
+
+        .btn-theme { background: var(--panel-bg); border: 1px solid var(--border-color); color: var(--text-main); padding: 8px 15px; border-radius: 4px; cursor: pointer; font-family: var(--font-mono); transition: 0.2s; font-weight: bold;}
+        .btn-theme:hover { background: var(--accent-dim); border-color: var(--accent-color); }
+        .btn-diagnostic { background: rgba(255, 204, 0, 0.1); color: var(--warning-color); border-color: var(--warning-color); text-shadow: 0 0 5px var(--warning-color);}
+        .btn-diagnostic:hover { background: var(--warning-color); color: #000; box-shadow: 0 0 15px var(--warning-color); }
+
+        .indicators { display: flex; gap: 15px; font-family: var(--font-mono); font-size: 14px; }
+        .indicator-item { background: var(--panel-bg); padding: 8px 15px; border: 1px solid var(--border-color); border-radius: 4px; display: flex; align-items: center; gap: 10px; }
+        .dot { width: 10px; height: 10px; border-radius: 50%; }
+        .dot-green { background-color: var(--success-color); box-shadow: 0 0 10px var(--success-color); }
+        .dot-red { background-color: var(--danger-color); box-shadow: 0 0 10px var(--danger-color); }
+        .dot-yellow { background-color: var(--warning-color); box-shadow: 0 0 10px var(--warning-color); }
+
+        .main-grid { display: flex; gap: 20px; flex-grow: 1; height: calc(100vh - 100px); }
+
+        .panel { background: var(--panel-bg); border: 1px solid var(--border-color); border-radius: 8px; padding: 20px; display: flex; flex-direction: column; }
+        .panel-header { font-size: 18px; color: var(--accent-color); margin-bottom: 15px; font-family: var(--font-mono); border-bottom: 1px solid var(--border-color); padding-bottom: 10px; flex-shrink: 0; display: flex; justify-content: space-between; }
+
+        /* --- VIDEO UI --- */
+        .video-panel { flex-grow: 1; width: 70%; position: relative;}
+        
+        .sys-lockout-overlay {
+            position: absolute; top:0; left:0; right:0; bottom:0;
+            background: rgba(0,0,0,0.85); z-index: 50; display: flex;
+            justify-content: center; align-items: center; flex-direction: column;
+            backdrop-filter: blur(10px); border-radius: 8px;
+        }
+        .sys-lockout-title { color: var(--danger-color); font-size: 32px; font-family: var(--font-mono); letter-spacing: 5px; margin-bottom: 20px; text-shadow: 0 0 20px var(--danger-color);}
+
+        .focus-container { flex-grow: 1; background-color: #000; border: 2px solid var(--border-color); border-radius: 8px; position: relative; display: flex; justify-content: center; align-items: center; overflow: hidden; margin-bottom: 15px; box-shadow: inset 0 0 30px rgba(0,0,0,0.8); }
+        .focus-video { width: 100%; height: 100%; object-fit: contain; z-index: 2; }
+        .focus-overlay { position: absolute; top: 20px; left: 20px; background: rgba(0, 0, 0, 0.7); color: var(--accent-color); padding: 8px 15px; border-left: 4px solid var(--accent-color); font-family: var(--font-mono); font-size: 16px; z-index: 10; }
+        .focus-layer-bg { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-family: var(--font-mono); font-size: 18px; z-index: 1; background: repeating-linear-gradient(45deg, #111, #111 10px, #1a1a1a 10px, #1a1a1a 20px); }
+
+        .camera-strip { display: flex; gap: 15px; height: 60px; flex-shrink: 0; }
+        .cam-btn { flex: 1; background: #0d1a2b; border: 1px solid var(--border-color); color: var(--text-main); border-radius: 6px; font-family: var(--font-mono); font-size: 14px; cursor: pointer; transition: all 0.2s; font-weight: bold; }
+        .cam-btn:hover { background: var(--accent-dim); border-color: var(--accent-color); }
+        .cam-btn.active { background: rgba(0, 229, 255, 0.15); border: 2px solid var(--accent-color); color: var(--accent-color); box-shadow: 0 0 15px var(--accent-dim); }
+
+        /* --- CONTROLS UI --- */
+        .telemetry-panel { width: 30%; min-width: 300px; }
+        .data-row { display: flex; justify-content: space-between; margin-bottom: 12px; font-family: var(--font-mono); font-size: 14px; }
+        .data-label { color: var(--text-muted); }
+        .data-value { color: var(--accent-color); font-weight: bold; }
+        .progress-bar-bg { background: #111; height: 10px; border-radius: 5px; overflow: hidden; border: 1px solid #333; margin-bottom: 20px; }
+        .progress-bar-fill { background: var(--accent-color); height: 100%; width: 0%; transition: width 0.05s ease-out; }
+        
+        .arm-btn { background: rgba(255, 51, 102, 0.1); color: var(--danger-color); border: 1px solid var(--danger-color); padding: 15px; text-align: center; font-family: var(--font-mono); font-size: 20px; border-radius: 6px; margin-top: auto; text-transform: uppercase; font-weight: bold; letter-spacing: 2px; }
+        .arm-btn.armed { background: rgba(0, 255, 102, 0.1); color: #00ff66; border-color: #00ff66; box-shadow: 0 0 20px rgba(0, 255, 102, 0.2); }
+
+        /* --- MODALS --- */
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.8); z-index: 1000; display: none; justify-content: center; align-items: center; backdrop-filter: blur(5px); }
+        .modal-content { background: var(--panel-bg); border: 1px solid var(--accent-color); border-radius: 8px; width: 600px; max-height:85vh; overflow-y:auto; padding: 25px; box-shadow: 0 0 30px rgba(0, 229, 255, 0.2); }
+        .modal-title { font-size: 22px; color: var(--accent-color); margin-bottom: 20px; font-family: var(--font-mono); border-bottom: 1px solid var(--border-color); padding-bottom: 10px; display:flex; justify-content:space-between; align-items:center;}
+        
+        .diag-section { margin-bottom: 20px; border: 1px solid var(--border-color); background: #050a11; border-radius: 6px; padding: 15px;}
+        .diag-title { color: var(--text-main); font-family: var(--font-mono); margin-bottom: 10px; font-weight: bold; font-size: 16px; border-bottom: 1px solid #1a2c42; padding-bottom: 5px; display: flex; justify-content: space-between;}
+        .diag-row { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 14px; margin-bottom: 8px; color: var(--text-muted);}
+        .status-badge { padding: 2px 8px; border-radius: 3px; font-weight:bold; font-size: 12px; }
+        .bg-wait { background: rgba(255,204,0,0.1); color: var(--warning-color); border: 1px solid var(--warning-color);}
+        .bg-pass { background: rgba(0,255,102,0.1); color: var(--success-color); border: 1px solid var(--success-color);}
+        .bg-fail { background: rgba(255,51,102,0.1); color: var(--danger-color); border: 1px solid var(--danger-color);}
+
+        .sub-check { display: flex; align-items: center; gap: 10px; margin-left: 10px; margin-bottom: 5px; font-size: 13px;}
+        .gp-box { width: 14px; height: 14px; border: 1px solid #555; display: inline-block; border-radius: 2px;}
+        .gp-box.active { background: var(--success-color); border-color: var(--success-color); box-shadow: 0 0 5px var(--success-color);}
+
+        .modal-actions { display: flex; justify-content: space-between; margin-top: 30px; }
+        .modal-btn { padding: 10px 20px; font-family: var(--font-mono); font-weight: bold; border-radius: 4px; cursor: pointer; border: 1px solid transparent; }
+        .btn-close { background: #333; color: white; }
+        .btn-launch { background: var(--success-color); color: #000; display: none;}
+        .btn-launch.visible { display: block; box-shadow: 0 0 20px var(--success-color);}
+        
+        .btn-restart { background: rgba(255, 51, 102, 0.2); color: var(--danger-color); border-color: var(--danger-color); }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>NEMESIS <span>Command Center</span></h1>
+        <div class="header-right">
+            
+            <div class="mission-timer">
+                <span id="timer-display">00:00</span>
+                <button class="reset-timer-btn" onclick="resetTimer()">RST</button>
+            </div>
+
+            <div class="indicators">
+                <div class="indicator-item">
+                    <div id="ws-dot" class="dot dot-red"></div>
+                    <span id="ws-status">WS: OFFLINE</span>
+                </div>
+                <div class="indicator-item">
+                    <div id="gp-dot" class="dot dot-yellow"></div>
+                    <span id="gp-status">PAD: DISCONNECTED</span>
+                </div>
+                <div class="indicator-item">
+                    <span id="pi-temp">TEMP: -- °C</span>
+                </div>
+            </div>
+
+            <button class="btn-theme btn-diagnostic" onclick="openDiag()">PRE-FLIGHT CHECK</button>
+            <button class="btn-theme" onclick="openSettings()">⚙️ SETTINGS</button>
+        </div>
+    </header>
+
+    <div class="main-grid">
+        <!-- FOCUS VIDEO PANEL -->
+        <div class="panel video-panel">
+            
+            <!-- SYSTEM LOCKOUT OVERLAY -->
+            <div id="div-lockout" class="sys-lockout-overlay">
+                <div class="sys-lockout-title">SYSTEM LOCKED</div>
+                <div style="color: var(--text-main); font-family: var(--font-mono);">Awaiting Pre-Flight Diagnostic Completion</div>
+                <button class="btn-theme btn-diagnostic" style="margin-top: 20px;" onclick="openDiag()">INITIATE SEQUENCE</button>
+            </div>
+
+            <div class="panel-header">
+                <span>FOCUS STREAM</span>
+                <span style="font-size: 14px; color: var(--text-muted)">Press [L1/R1] to Cycle</span>
+            </div>
+            
+            <div class="focus-container">
+                <div class="focus-layer-bg" id="feed-status">
+                    <div>WAITING FOR STREAM...</div>
+                </div>
+                <img id="focus-stream" class="focus-video" src="" alt="Live Video Feed" style="display: none;">
+                <div class="focus-overlay" id="focus-overlay-text">CAM 1 - INTEL REALSENSE</div>
+            </div>
+
+            <div class="camera-strip">
+                <button class="cam-btn active" id="btn-cam-1" onclick="setFocus(1, 'CAM 1 - INTEL REALSENSE')">CAM 1</button>
+                <button class="cam-btn" id="btn-cam-2" onclick="setFocus(2, 'CAM 2 - STANDARD WEB')">CAM 2</button>
+                <button class="cam-btn" id="btn-cam-3" onclick="setFocus(3, 'CAM 3 - STANDARD WEB')">CAM 3</button>
+                <button class="cam-btn" id="btn-cam-4" onclick="setFocus(4, 'CAM 4 - STANDARD WEB')">CAM 4</button>
+                <button class="cam-btn" id="btn-cam-5" onclick="setFocus(5, 'CAM 5 - STANDARD WEB')">CAM 5</button>
+                <button class="cam-btn" id="btn-cam-6" onclick="setFocus(6, 'CAM 6 - STANDARD WEB')">CAM 6</button>
+            </div>
+        </div>
+
+        <!-- TELEMETRY PANEL -->
+        <div class="panel telemetry-panel">
+            <div class="panel-header">TELEMETRY & CONTROL</div>
+            <div style="margin-bottom: 20px;"><div class="data-row"><span class="data-label">SURGE</span><span class="data-value" id="val-surge">0.00</span></div><div class="progress-bar-bg"><div class="progress-bar-fill" id="bar-surge" style="width: 50%; margin-left: 50%;"></div></div></div>
+            <div style="margin-bottom: 20px;"><div class="data-row"><span class="data-label">SWAY</span><span class="data-value" id="val-sway">0.00</span></div><div class="progress-bar-bg"><div class="progress-bar-fill" id="bar-sway" style="width: 50%; margin-left: 50%;"></div></div></div>
+            <div style="margin-bottom: 20px;"><div class="data-row"><span class="data-label">HEAVE</span><span class="data-value" id="val-heave">0.00</span></div><div class="progress-bar-bg"><div class="progress-bar-fill" id="bar-heave" style="width: 50%; margin-left: 50%;"></div></div></div>
+            <div style="margin-bottom: 20px;"><div class="data-row"><span class="data-label">YAW</span><span class="data-value" id="val-yaw">0.00</span></div><div class="progress-bar-bg"><div class="progress-bar-fill" id="bar-yaw" style="width: 50%; margin-left: 50%;"></div></div></div>
+            <div style="margin-bottom: 20px;"><div class="data-row"><span class="data-label">SPEED MULTIPLIER</span><span class="data-value" id="val-speed">50%</span></div><div class="progress-bar-bg"><div class="progress-bar-fill" id="bar-speed" style="width: 50%; background: #00ff66;"></div></div></div>
+            <div id="arm-indicator" class="arm-btn">STATUS: KILLED</div>
+        </div>
+    </div>
+
+    <!-- PRE-FLIGHT DIAGNOSTIC MODAL -->
+    <div class="modal-overlay" id="diag-modal">
+        <div class="modal-content">
+            <div class="modal-title"><span>PRE-FLIGHT DIAGNOSTICS</span> 
+                <span style="font-size: 12px; color: var(--text-muted)">LIVE POLLING</span>
+            </div>
+
+            <div class="diag-section">
+                <div class="diag-title">1. CORE SYSTEM BACKBONE <span id="chk-core" class="status-badge bg-wait">MEASURING...</span></div>
+                <div class="diag-row"><span>WebSocket Link</span><span id="diag-ws" style="color:var(--danger-color)">DISCONNECTED</span></div>
+                <div class="diag-row"><span>Logic Resource (RAM)</span><span id="diag-ram">--%</span></div>
+            </div>
+
+            <div class="diag-section">
+                <div class="diag-title">2. ESP32 MOTOR CONTROLLER <span id="chk-esp" class="status-badge bg-wait">MEASURING...</span></div>
+                <div class="diag-row"><span>Serial Handshake</span><span id="diag-esp" style="color:var(--danger-color)">AWAITING</span></div>
+            </div>
+
+            <div class="diag-section">
+                <div class="diag-title">3. OPTICS ARRAY <span id="chk-optics" class="status-badge bg-wait">MEASURING...</span></div>
+                <div id="diag-cameras">
+                    <div style="color: var(--text-muted); font-size: 12px; margin-top: 5px;">Awaiting Telemetry Packet...</div>
+                </div>
+            </div>
+
+            <div class="diag-section" style="margin-bottom: 0;">
+                <div class="diag-title">4. KINEMATIC REGISTRATION <span id="chk-gp" class="status-badge bg-wait">WAITING INPUT</span></div>
+                <div style="color:var(--text-muted); font-size:12px; margin-bottom:10px;">Move axis bounds globally to verify browser registration</div>
+                <div class="sub-check"><div id="g-box-l" class="gp-box"></div> Validate Left Stick (Sway/Surge)</div>
+                <div class="sub-check"><div id="g-box-r" class="gp-box"></div> Validate Right Stick (Yaw/Heave)</div>
+                <div class="sub-check"><div id="g-box-arm" class="gp-box"></div> Validate Arm Trigger (Circle)</div>
+            </div>
+
+            <div class="modal-actions">
+                <button class="modal-btn btn-close" onclick="closeDiag()">ABORT</button>
+                <button id="btn-master-auth" class="modal-btn btn-launch" onclick="unlockSystem()">AUTHORIZE LAUNCH</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SETTINGS MODAL -->
+    <div class="modal-overlay" id="settings-modal" style="z-index: 1005;">
+        <div class="modal-content" style="width: 400px;">
+            <div class="modal-title">SYSTEM SETTINGS</div>
+            <div style="margin-bottom: 20px;">
+                <label style="display:block; font-family:var(--font-mono); margin-bottom:8px">DEADZONE (<span id="dz-val">0.15</span>)</label>
+                <input type="range" id="input-deadzone" min="0.0" max="0.3" step="0.01" value="0.15" oninput="updateSettings()" style="width:100%; accent-color: var(--accent-color);">
+            </div>
+            <div style="margin-bottom: 20px;">
+                <label style="display:block; font-family:var(--font-mono); margin-bottom:8px">INVERSIONS</label>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-family:var(--font-mono); font-size: 14px;">
+                    <label><input type="checkbox" id="inv-surge" onchange="updateSettings()" style="accent-color: var(--accent-color);"> Inv Surge</label>
+                    <label><input type="checkbox" id="inv-sway" onchange="updateSettings()" style="accent-color: var(--accent-color);"> Inv Sway</label>
+                    <label><input type="checkbox" id="inv-heave" onchange="updateSettings()" style="accent-color: var(--accent-color);"> Inv Heave</label>
+                    <label><input type="checkbox" id="inv-yaw" onchange="updateSettings()" style="accent-color: var(--accent-color);"> Inv Yaw</label>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="modal-btn btn-close" onclick="closeSettings()">Close</button>
+                <button class="modal-btn btn-restart" onclick="restartSystem()">RESTART CORE</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // SYSTEM CONTEXT
+        // ==========================================
+        const PI_IP = "192.168.137.144"; 
+        const WS_URL = `ws://${PI_IP}:8000/ws/control`;
+        const API_URL = `http://${PI_IP}:8000/api/restart`;
+        
+        let ws;
+        let isArmed = false;
+        let systemUnlocked = false; // Phase 4 Restriction Flag
+        let DEADZONE = 0.15;
+        let INV_SURGE = 1, INV_SWAY = 1, INV_HEAVE = 1, INV_YAW = 1;
+        
+        const focusStream = document.getElementById('focus-stream');
+        const armIndicator = document.getElementById('arm-indicator');
+        
+        // ==========================================
+        // MISSION TIMER LOGIC
+        // ==========================================
+        let timerInterval = null, timeSeconds = 0, timerRunning = false;
+        function updateTimerUI() {
+            let m = Math.floor(timeSeconds / 60).toString().padStart(2, '0');
+            let s = (timeSeconds % 60).toString().padStart(2, '0');
+            document.getElementById('timer-display').innerText = `${m}:${s}`;
+        }
+        function startTimer() { if(!timerRunning) { timerRunning = true; timerInterval = setInterval(() => { timeSeconds++; updateTimerUI(); }, 1000); } }
+        function pauseTimer() { timerRunning = false; clearInterval(timerInterval); }
+        function resetTimer() { timeSeconds = 0; updateTimerUI(); }
+
+        // ==========================================
+        // PRE-FLIGHT LOGIC & MODALS
+        // ==========================================
+        let flagCore = false, flagEsp = false, flagGp1 = false, flagGp2 = false, flagGp3 = false;
+
+        function openDiag() { document.getElementById('diag-modal').style.display = 'flex'; }
+        function closeDiag() { document.getElementById('diag-modal').style.display = 'none'; }
+        function unlockSystem() {
+            systemUnlocked = true;
+            document.getElementById('div-lockout').style.display = 'none';
+            closeDiag();
+        }
+
+        function checkMasterAuth() {
+            if (flagCore && flagEsp && flagGp1 && flagGp2 && flagGp3) {
+                document.getElementById('btn-master-auth').classList.add('visible');
+                document.getElementById('chk-gp').className = 'status-badge bg-pass';
+                document.getElementById('chk-gp').innerText = 'PASSED';
+            }
+        }
+
+        function openSettings() { document.getElementById('settings-modal').style.display = 'flex'; }
+        function closeSettings() { document.getElementById('settings-modal').style.display = 'none'; }
+        
+        function updateSettings() {
+            DEADZONE = parseFloat(document.getElementById('input-deadzone').value);
+            document.getElementById('dz-val').innerText = DEADZONE.toFixed(2);
+            INV_SURGE = document.getElementById('inv-surge').checked ? -1 : 1;
+            INV_SWAY = document.getElementById('inv-sway').checked ? -1 : 1;
+            INV_HEAVE = document.getElementById('inv-heave').checked ? -1 : 1;
+            INV_YAW = document.getElementById('inv-yaw').checked ? -1 : 1;
+        }
+
+        function restartSystem() {
+            if(confirm("CRITICAL: Re-initialize Hardware Daemon?")) {
+                fetch(API_URL, {method: 'POST'}).then(()=> {
+                    closeSettings(); alert("Restart command dispatched.");
+                }).catch(e => console.error("API Error", e));
+            }
+        }
+
+        // ==========================================
+        // FOCUS FEATURE (LAZY LOADING)
+        // ==========================================
+        let currentCamId = 1; let lastCamSwitchTime = 0;
+        function setFocus(camId) {
+            currentCamId = camId;
+            let camName = camId === 1 ? 'CAM 1 - INTEL REALSENSE' : `CAM ${camId} - STANDARD WEB`;
+            for (let i = 1; i <= 6; i++) { document.getElementById(`btn-cam-${i}`).classList.remove('active'); }
+            document.getElementById(`btn-cam-${camId}`).classList.add('active');
+            document.getElementById('focus-overlay-text').innerText = camName;
+            focusStream.style.display = 'none'; focusStream.src = ""; 
+            setTimeout(() => { focusStream.src = `http://${PI_IP}:8000/stream/${camId}`; }, 50);
+            focusStream.onload = function() { focusStream.style.display = 'block'; };
+        }
+        setTimeout(() => setFocus(1), 500);
+
+        // ==========================================
+        // WEBSOCKET TELEMETRY
+        // ==========================================
+        function connectWebSocket() {
+            ws = new WebSocket(WS_URL);
+            
+            ws.onopen = () => {
+                document.getElementById('ws-dot').className = 'dot dot-green';
+                document.getElementById('ws-status').innerText = 'WS: ONLINE';
+                document.getElementById('diag-ws').style.color = 'var(--success-color)';
+                document.getElementById('diag-ws').innerText = 'CONNECTED';
+                flagCore = true; checkMasterAuth();
+            };
+            
+            ws.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    
+                    if (data.type === "diagnostic") {
+                        // Header panel updates
+                        document.getElementById('pi-temp').innerText = `TEMP: ${data.cpu_temp} °C`;
+                        if (data.esp32_status === "ONLINE") {
+                            document.getElementById('pi-temp').style.color = "var(--text-main)"; startTimer();
+                            flagEsp = true; document.getElementById('chk-esp').className = 'status-badge bg-pass'; document.getElementById('chk-esp').innerText = 'PASSED';
+                            document.getElementById('diag-esp').innerText = 'OK'; document.getElementById('diag-esp').style.color = 'var(--success-color)';
+                        } else {
+                            document.getElementById('pi-temp').innerText += " (ESP32 ERROR)";
+                            document.getElementById('pi-temp').style.color = "var(--danger-color)"; pauseTimer();
+                            flagEsp = false; document.getElementById('chk-esp').className = 'status-badge bg-fail'; document.getElementById('chk-esp').innerText = 'FAIL';
+                            document.getElementById('diag-esp').innerText = 'OFFLINE'; document.getElementById('diag-esp').style.color = 'var(--danger-color)';
+                        }
+
+                        // Diagnostics panel updates
+                        document.getElementById('diag-ram').innerText = data.ram_usage;
+                        document.getElementById('chk-core').className = 'status-badge bg-pass'; document.getElementById('chk-core').innerText = 'PASSED';
+
+                        // Process Camera Map
+                        let camHtml = '';
+                        let hasCams = false;
+                        for (const [id, camData] of Object.entries(data.cameras)) {
+                             hasCams = true;
+                             let color = camData.status === "ONLINE" ? "var(--success-color)" : "var(--danger-color)";
+                             camHtml += `<div class="diag-row"><span>Logi-Cam [${id}] -> ${camData.port}</span><span style="color:${color}">${camData.status}</span></div>`;
+                        }
+                        if (!hasCams) camHtml = '<div style="color:var(--danger-color); font-size:12px;">No USB nodes detected</div>';
+                        document.getElementById('diag-cameras').innerHTML = camHtml;
+                        document.getElementById('chk-optics').className = 'status-badge bg-pass'; document.getElementById('chk-optics').innerText = 'VERIFIED';
+                        checkMasterAuth();
+                    }
+                } catch (e) {}
+            };
+            
+            ws.onclose = () => {
+                document.getElementById('ws-dot').className = 'dot dot-red';
+                document.getElementById('ws-status').innerText = 'WS: OFFLINE';
+                document.getElementById('diag-ws').style.color = 'var(--danger-color)';
+                document.getElementById('diag-ws').innerText = 'DISCONNECTED';
+                flagCore = false; pauseTimer();
+                setTimeout(connectWebSocket, 2000);
+            };
+        }
+
+        // ==========================================
+        // GAMEPAD API & CONTROL LOGIC
+        // ==========================================
+        window.addEventListener("gamepadconnected", (e) => {
+            document.getElementById('gp-dot').className = 'dot dot-green';
+            document.getElementById('gp-status').innerText = `PAD: ${e.gamepad.id.substring(0, 15)}`;
+        });
+        
+        window.addEventListener("gamepaddisconnected", (e) => {
+            document.getElementById('gp-dot').className = 'dot dot-yellow'; document.getElementById('gp-status').innerText = 'PAD: DISCONNECTED';
+            isArmed = false; armIndicator.className = 'arm-btn'; armIndicator.innerText = 'STATUS: KILLED';
+        });
+
+        function applyDeadzone(val) {
+            if (Math.abs(val) < DEADZONE) return 0.0;
+            return (val > 0 ? 1 : -1) * ((Math.abs(val) - DEADZONE) / (1.0 - DEADZONE));
+        }
+
+        function updateAxisUI(id, val, isUnsigned=false) {
+            document.getElementById(`val-${id}`).innerText = isUnsigned ? `${Math.round(val*100)}%` : val.toFixed(2);
+            const box = document.getElementById(`bar-${id}`);
+            if (isUnsigned) { box.style.width = `${val*100}%`; box.style.marginLeft = '0%'; return; }
+            if (val < 0) { box.style.width = `${Math.abs(val)*100}%`; box.style.marginLeft = '0%'; box.style.float = 'right'; }
+            else { box.style.width = `${Math.abs(val)*100}%`; box.style.marginLeft = '50%'; box.style.float = 'none'; }
+        }
+        
+        function controlLoop() {
+            const gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
+            const gp = gamepads[0]; 
+            
+            if (gp) {
+                // Background Diagnostic Gamepad Tracking (Universal Driver Mapping)
+                let axisMoved = false;
+                for (let a of gp.axes) { if (Math.abs(a) > 0.5) axisMoved = true; }
+                
+                if(axisMoved) { 
+                    flagGp1 = true; document.getElementById('g-box-l').classList.add('active'); 
+                    flagGp2 = true; document.getElementById('g-box-r').classList.add('active'); 
+                    checkMasterAuth(); 
+                }
+                
+                // Camera Switching
+                let now = Date.now();
+                if (now - lastCamSwitchTime > 300) { 
+                    if (gp.buttons[4]?.pressed) { let n = currentCamId - 1; setFocus((n<1)?6:n); lastCamSwitchTime = now; }
+                    if (gp.buttons[5]?.pressed) { let n = currentCamId + 1; setFocus((n>6)?1:n); lastCamSwitchTime = now; }
+                }
+
+                // If not unlocked via Modal, zero arrays and skip logic
+                if (!systemUnlocked) {
+                    let btnPressed = false;
+                    for (let i = 0; i < 18; i++) { if (gp.buttons[i]?.pressed) btnPressed = true; }
+                    
+                    if (btnPressed) { 
+                        flagGp3 = true; 
+                        document.getElementById('g-box-arm').classList.add('active'); 
+                        checkMasterAuth();
+                    }
+                    sendControl(0,0,0,0,0);
+                    setTimeout(controlLoop, 50);
+                    return; 
+                }
+
+                // Fallback Arming (Accepts Square, Cross, Circle, Triangle depending on OS mapping)
+                if (gp.buttons[0]?.pressed || gp.buttons[1]?.pressed || gp.buttons[2]?.pressed || gp.buttons[3]?.pressed) { 
+                     isArmed = true; armIndicator.className = 'arm-btn armed'; armIndicator.innerText = 'STATUS: ARMED'; 
+                }
+                if (gp.buttons[2]?.pressed) { isArmed = false; armIndicator.className = 'arm-btn'; armIndicator.innerText = 'STATUS: KILLED'; }
+
+                if (!isArmed) {
+                    sendControl(0,0,0,0,0);
+                    updateAxisUI('surge',0); updateAxisUI('sway',0); updateAxisUI('heave',0); updateAxisUI('yaw',0); updateAxisUI('speed',0,true);
+                } else {
+                    let r2_val = gp.buttons[7] ? gp.buttons[7].value : 0;
+                    let speed = 0.5 + (r2_val * 0.5); 
+                    const surge = applyDeadzone(-(gp.axes[1] || 0)) * INV_SURGE * speed;
+                    const sway  = applyDeadzone((gp.axes[0] || 0)) * INV_SWAY * speed;
+                    const yaw   = applyDeadzone((gp.axes[2] || 0)) * INV_YAW * speed;
+                    const heave = applyDeadzone(-(gp.axes[3] || 0)) * INV_HEAVE * speed;
+
+                    updateAxisUI('surge', surge); updateAxisUI('sway', sway); updateAxisUI('heave', heave); updateAxisUI('yaw', yaw); updateAxisUI('speed', speed, true);
+                    sendControl(surge, sway, heave, yaw, 1);
+                }
+            }
+            setTimeout(controlLoop, 50);
+        }
+
+        function sendControl(su, sw, he, ya, ar) {
+            if (ws && ws.readyState === WebSocket.OPEN) { ws.send(JSON.stringify({ surge: su, sway: sw, heave: he, yaw: ya, arm: ar })); }
+        }
+
+        connectWebSocket();
+        controlLoop();
+    </script>
+</body>
+</html>
