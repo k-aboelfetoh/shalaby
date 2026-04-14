@@ -1,0 +1,22 @@
+{
+    "serial": {
+        "port": "COM8",
+        "baudrate": 115200
+    },
+    "motors": {
+        "FL": 13,
+        "FR": 12,
+        "RL": 14,
+        "RR": 27,
+        "VL": 26,
+        "VR": 25
+    },
+    "joystick": {
+        "deadzone": 0.1
+    },
+    "network": {
+        "pi_ip": "172.17.30.91",
+        "udp_port": 5005
+    },
+    "update_rate_hz": 25
+}

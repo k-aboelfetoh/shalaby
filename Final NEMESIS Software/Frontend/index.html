@@ -1,0 +1,2164 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NEMESIS Command Center (Phase 4 Final)</title>
+    <!-- Include Three.js for 3D IMU Visualization -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/STLLoader.js"></script>
+    <style>
+        :root {
+            --bg-color: #050b14;
+            --panel-bg: #0b1320;
+            --accent-color: #00e5ff;
+            --accent-dim: rgba(0, 229, 255, 0.2);
+            --danger-color: #ff3366;
+            --text-main: #e2f1f8;
+            --text-muted: #7b8e9e;
+            --border-color: #1a2c42;
+            --font-main: 'Segoe UI', Roboto, sans-serif;
+            --font-mono: 'Courier New', monospace;
+            --success-color: #00ff66;
+            --warning-color: #ffcc00;
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: var(--font-main);
+            height: 100vh;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            background-image: linear-gradient(rgba(0, 229, 255, 0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 229, 255, 0.03) 1px, transparent 1px);
+            background-size: 30px 30px;
+            overflow: hidden;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--accent-color);
+            padding-bottom: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 10px 20px -10px var(--accent-dim);
+            flex-shrink: 0;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 28px;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+        }
+
+        h1 span {
+            color: var(--accent-color);
+            text-shadow: 0 0 10px var(--accent-color);
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .mission-timer {
+            background: #0d1a2b;
+            padding: 8px 15px;
+            border: 1px solid var(--accent-color);
+            color: var(--accent-color);
+            border-radius: 4px;
+            font-family: var(--font-mono);
+            font-size: 18px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: inset 0 0 10px var(--accent-dim);
+        }
+
+        .reset-timer-btn {
+            background: transparent;
+            border: 1px solid var(--text-muted);
+            color: var(--text-muted);
+            cursor: pointer;
+            border-radius: 3px;
+            padding: 2px 5px;
+            font-size: 10px;
+        }
+
+        .reset-timer-btn:hover {
+            color: var(--text-main);
+            border-color: var(--text-main);
+        }
+
+        .btn-theme {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 8px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: var(--font-mono);
+            transition: 0.2s;
+            font-weight: bold;
+        }
+
+        .btn-theme:hover {
+            background: var(--accent-dim);
+            border-color: var(--accent-color);
+        }
+
+        .btn-diagnostic {
+            background: rgba(255, 204, 0, 0.1);
+            color: var(--warning-color);
+            border-color: var(--warning-color);
+            text-shadow: 0 0 5px var(--warning-color);
+        }
+
+        .btn-diagnostic:hover {
+            background: var(--warning-color);
+            color: #000;
+            box-shadow: 0 0 15px var(--warning-color);
+        }
+
+        .indicators {
+            display: flex;
+            gap: 15px;
+            font-family: var(--font-mono);
+            font-size: 14px;
+        }
+
+        .indicator-item {
+            background: var(--panel-bg);
+            padding: 5px 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        .dot-green {
+            background-color: var(--success-color);
+            box-shadow: 0 0 10px var(--success-color);
+        }
+
+        .dot-red {
+            background-color: var(--danger-color);
+            box-shadow: 0 0 10px var(--danger-color);
+        }
+
+        .dot-yellow {
+            background-color: var(--warning-color);
+            box-shadow: 0 0 10px var(--warning-color);
+        }
+
+        @keyframes pulse-fast {
+            0% {
+                opacity: 1;
+                transform: translateX(-50%) scale(1);
+            }
+
+            100% {
+                opacity: 0.5;
+                transform: translateX(-50%) scale(1.05);
+            }
+        }
+
+        /* --- TABS --- */
+        .tabs {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #1a2c42;
+        }
+
+        .tab-btn {
+            background: #08101a;
+            border: 1px solid transparent;
+            border-bottom: none;
+            color: var(--text-muted);
+            padding: 10px 20px;
+            cursor: pointer;
+            font-family: var(--font-mono);
+            font-size: 14px;
+            border-radius: 4px 4px 0 0;
+            transition: 0.3s;
+        }
+
+        .tab-btn:hover {
+            color: var(--text-main);
+            background: #0c1828;
+        }
+
+        .tab-btn.active {
+            background: var(--panel-bg);
+            color: var(--accent-color);
+            border-color: var(--accent-color);
+            font-weight: bold;
+            box-shadow: 0 -2px 10px var(--accent-dim);
+        }
+
+        .tab-content {
+            display: none;
+            height: 100%;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .tab-content.active {
+            display: flex;
+        }
+
+        .main-grid {
+            display: flex;
+            gap: 20px;
+            flex-grow: 1;
+            min-height: 0;
+        }
+
+        /* --- PANELS --- */
+        .panel {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel-header {
+            font-size: 16px;
+            color: var(--accent-color);
+            margin-bottom: 15px;
+            font-family: var(--font-mono);
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 10px;
+            flex-shrink: 0;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        /* --- VIDEO UI --- */
+        .video-panel {
+            flex-grow: 1;
+            width: 65%;
+            position: relative;
+        }
+
+        .sys-lockout-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.85);
+            z-index: 50;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            backdrop-filter: blur(10px);
+            border-radius: 8px;
+        }
+
+        .sys-lockout-title {
+            color: var(--danger-color);
+            font-size: 32px;
+            font-family: var(--font-mono);
+            letter-spacing: 5px;
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px var(--danger-color);
+        }
+
+        .focus-container {
+            flex-grow: 1;
+            background-color: #000;
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            margin-bottom: 15px;
+            box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.8);
+        }
+
+        .focus-video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            z-index: 2;
+            filter: contrast(120%) saturate(130%);
+        }
+
+        .focus-overlay {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            color: var(--accent-color);
+            padding: 5px 10px;
+            border-left: 3px solid var(--accent-color);
+            font-family: var(--font-mono);
+            font-size: 14px;
+            z-index: 10;
+        }
+
+        .focus-overlay-right {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            color: #fff;
+            padding: 5px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            z-index: 10;
+            display: flex;
+            gap: 10px;
+        }
+
+        .focus-layer-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+            font-size: 18px;
+            z-index: 1;
+            background: repeating-linear-gradient(45deg, #111, #111 10px, #1a1a1a 10px, #1a1a1a 20px);
+        }
+
+        .camera-strip {
+            display: flex;
+            gap: 10px;
+            height: 50px;
+            flex-shrink: 0;
+        }
+
+        .cam-btn {
+            flex: 1;
+            background: #0d1a2b;
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            border-radius: 4px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: bold;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .cam-btn:hover {
+            background: var(--accent-dim);
+            border-color: var(--accent-color);
+        }
+
+        .cam-btn.active {
+            background: rgba(0, 229, 255, 0.15);
+            border: 2px solid var(--accent-color);
+            color: var(--accent-color);
+            box-shadow: 0 0 10px var(--accent-dim);
+        }
+
+        /* --- CONTROLS UI --- */
+        .telemetry-panel {
+            width: 35%;
+            min-width: 350px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .data-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+        }
+
+        .data-label {
+            color: var(--text-muted);
+        }
+
+        .data-value {
+            color: var(--accent-color);
+            font-weight: bold;
+        }
+
+        .progress-bar-bg {
+            background: #111;
+            height: 8px;
+            border-radius: 4px;
+            overflow: hidden;
+            border: 1px solid #333;
+            margin-bottom: 10px;
+        }
+
+        .progress-bar-fill {
+            background: var(--accent-color);
+            height: 100%;
+            width: 0%;
+            transition: width 0.05s ease-out;
+        }
+
+        .arm-btn {
+            background: rgba(255, 51, 102, 0.1);
+            color: var(--danger-color);
+            border: 1px solid var(--danger-color);
+            padding: 10px;
+            text-align: center;
+            font-family: var(--font-mono);
+            font-size: 16px;
+            border-radius: 4px;
+            text-transform: uppercase;
+            font-weight: bold;
+            letter-spacing: 2px;
+        }
+
+        .arm-btn.armed {
+            background: rgba(0, 255, 102, 0.1);
+            color: #00ff66;
+            border-color: #00ff66;
+            box-shadow: 0 0 15px rgba(0, 255, 102, 0.2);
+        }
+
+        .sol-btn {
+            background: #111;
+            color: var(--text-muted);
+            border: 1px solid #333;
+            padding: 5px;
+            text-align: center;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            border-radius: 4px;
+            flex: 1;
+        }
+
+        .sol-btn.active {
+            background: rgba(255, 204, 0, 0.2);
+            color: var(--warning-color);
+            border-color: var(--warning-color);
+        }
+
+        #imu-3d-container {
+            width: 100%;
+            height: 200px;
+            background: #000;
+            border-radius: 6px;
+            border: 1px solid #333;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .imu-text-overlay {
+            position: absolute;
+            bottom: 5px;
+            left: 5px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            color: var(--accent-color);
+            pointer-events: none;
+        }
+
+        /* --- MODALS --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background: var(--panel-bg);
+            border: 1px solid var(--accent-color);
+            border-radius: 8px;
+            width: 600px;
+            max-height: 85vh;
+            overflow-y: auto;
+            padding: 25px;
+            box-shadow: 0 0 30px rgba(0, 229, 255, 0.2);
+        }
+
+        .modal-title {
+            font-size: 22px;
+            color: var(--accent-color);
+            margin-bottom: 20px;
+            font-family: var(--font-mono);
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .diag-section {
+            margin-bottom: 15px;
+            border: 1px solid var(--border-color);
+            background: #050a11;
+            border-radius: 6px;
+            padding: 10px;
+        }
+
+        .diag-title {
+            color: var(--text-main);
+            font-family: var(--font-mono);
+            margin-bottom: 8px;
+            font-weight: bold;
+            font-size: 14px;
+            border-bottom: 1px solid #1a2c42;
+            padding-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .diag-row {
+            display: flex;
+            justify-content: space-between;
+            font-family: var(--font-mono);
+            font-size: 13px;
+            margin-bottom: 5px;
+            color: var(--text-muted);
+        }
+
+        .status-badge {
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-weight: bold;
+            font-size: 11px;
+        }
+
+        .bg-wait {
+            background: rgba(255, 204, 0, 0.1);
+            color: var(--warning-color);
+            border: 1px solid var(--warning-color);
+        }
+
+        .bg-pass {
+            background: rgba(0, 255, 102, 0.1);
+            color: var(--success-color);
+            border: 1px solid var(--success-color);
+        }
+
+        .bg-fail {
+            background: rgba(255, 51, 102, 0.1);
+            color: var(--danger-color);
+            border: 1px solid var(--danger-color);
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+        }
+
+        /* --- VISUAL GAMEPAD UI --- */
+        .bind-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #0d1a2b;
+            border: 1px solid var(--border-color);
+            padding: 8px 12px;
+            border-radius: 4px;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5);
+        }
+
+        .bind-label {
+            font-family: var(--font-mono);
+            font-size: 11px;
+            font-weight: bold;
+            color: var(--text-main);
+            letter-spacing: 1px;
+        }
+
+        .bind-btn {
+            background: var(--bg-panel);
+            color: var(--accent-color);
+            border: 1px dashed var(--accent-color);
+            font-weight: bold;
+            cursor: pointer;
+            padding: 6px 15px;
+            border-radius: 3px;
+            outline: none;
+            font-family: var(--font-mono);
+            transition: 0.2s;
+        }
+
+        .bind-btn:hover {
+            background: var(--accent-dim);
+            box-shadow: 0 0 10px var(--accent-dim);
+        }
+
+        .bind-btn.listening {
+            background: var(--warning-color);
+            color: #000;
+            border: 1px solid var(--warning-color);
+            box-shadow: 0 0 15px var(--warning-color);
+            animation: pulse-fast 0.3s infinite alternate;
+        }
+
+        .modal-btn {
+            padding: 8px 15px;
+            font-family: var(--font-mono);
+            font-weight: bold;
+            border-radius: 4px;
+            cursor: pointer;
+            border: 1px solid transparent;
+        }
+
+        .btn-close {
+            background: #333;
+            color: white;
+        }
+
+        .btn-launch {
+            background: var(--success-color);
+            color: #000;
+            display: none;
+        }
+
+        .btn-launch.visible {
+            display: block;
+            box-shadow: 0 0 20px var(--success-color);
+        }
+
+        /* Settings Forms */
+        .settings-group {
+            margin-bottom: 15px;
+        }
+
+        .settings-label {
+            display: block;
+            font-family: var(--font-mono);
+            font-size: 14px;
+            margin-bottom: 5px;
+            color: var(--accent-color);
+        }
+
+        .settings-input {
+            width: 100%;
+            background: #111;
+            border: 1px solid #333;
+            color: white;
+            padding: 8px;
+            border-radius: 4px;
+            font-family: var(--font-mono);
+            box-sizing: border-box;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>NEMESIS <span>Command Center</span></h1>
+        <div class="header-right">
+            <div class="mission-timer">
+                <span id="timer-display">00:00</span>
+                <button class="reset-timer-btn" onclick="resetTimer()">RST</button>
+            </div>
+            <div class="indicators">
+                <div class="indicator-item">
+                    <div id="ws-dot" class="dot dot-red"></div><span id="ws-status">WS: OFFLINE</span>
+                </div>
+                <div class="indicator-item">
+                    <div id="gp-dot" class="dot dot-yellow"></div><span id="gp-status">PAD: D/C</span>
+                </div>
+            </div>
+            <button class="btn-theme btn-diagnostic" onclick="openDiag()">PRE-FLIGHT CHECK</button>
+        </div>
+    </header>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('dashboard')">DASHBOARD</button>
+        <button class="tab-btn" onclick="switchTab('task1')">PHOTOGRAMMETRY (TASK 1)</button>
+        <button class="tab-btn" onclick="switchTab('task2')">SPECIES AI (TASK 2)</button>
+        <button class="tab-btn" onclick="switchTab('task2_2')">ICEBERG (TASK 2.2)</button>
+        <button class="tab-btn" onclick="switchTab('task2_5')">OBSERVATORY (TASK 2.5)</button>
+        <button class="tab-btn" onclick="switchTab('settings')" style="margin-left: auto;">⚙️ SETTINGS &
+            CALIBRATION</button>
+    </div>
+
+    <!-- MAIN DASHBOARD TAB -->
+    <div id="tab-dashboard" class="tab-content active">
+        <div class="main-grid">
+            <div class="panel video-panel">
+                <div id="div-lockout" class="sys-lockout-overlay">
+                    <div class="sys-lockout-title">SYSTEM LOCKED</div>
+                    <div style="color: var(--text-main); font-family: var(--font-mono);">Awaiting Pre-Flight Diagnostic
+                        Completion</div>
+                    <button class="btn-theme btn-diagnostic" style="margin-top: 20px;" onclick="openDiag()">INITIATE
+                        SEQUENCE</button>
+                </div>
+
+                <div class="panel-header">
+                    <span>FOCUS STREAM <span style="font-size: 12px; color:#fff;" id="cc-status">[COLOR CORRECTION:
+                            ON]</span> <button class="reset-timer-btn"
+                            style="margin-left:15px; padding:2px 8px; border-color:var(--accent-color); color:var(--accent-color);"
+                            onclick="document.getElementById('crosshair-grid').style.display = document.getElementById('crosshair-grid').style.display === 'none' ? 'block' : 'none';">⌖
+                            GRID</button></span>
+                    <span style="font-size: 14px; color: var(--text-muted)">[L1/R1] to Cycle</span>
+                </div>
+
+                <div class="focus-container">
+                    <div id="crosshair-grid"
+                        style="position:absolute; top:0; left:0; width:100%; height:100%; pointer-events:none; display:none; z-index:5;">
+                        <div
+                            style="position:absolute; top:50%; left:0; width:100%; height:1px; background:rgba(0,255,100,0.5);">
+                        </div>
+                        <div
+                            style="position:absolute; top:0; left:50%; width:1px; height:100%; background:rgba(0,255,100,0.5);">
+                        </div>
+                        <div
+                            style="position:absolute; top:50%; left:50%; width:150px; height:150px; border:1px solid rgba(0,255,100,0.5); border-radius:50%; transform:translate(-50%, -50%);">
+                        </div>
+                    </div>
+                    <!-- Global Targeting Crosshair -->
+                    <div id="crosshair"
+                        style="display:none; position:absolute; top:50%; left:50%; transform:translate(-50%, -50%); width:30px; height:30px; z-index:20; pointer-events:none;">
+                        <div
+                            style="position:absolute; top:14px; left:0; width:30px; height:2px; background:var(--success-color); box-shadow: 0 0 5px #000;">
+                        </div>
+                        <div
+                            style="position:absolute; top:0; left:14px; width:2px; height:30px; background:var(--success-color); box-shadow: 0 0 5px #000;">
+                        </div>
+                        <div
+                            style="position:absolute; top:10px; left:10px; width:10px; height:10px; border:1px solid var(--success-color); border-radius:50%; box-shadow: 0 0 5px #000 inset, 0 0 5px #000;">
+                        </div>
+                    </div>
+                    <!-- Precision Overlay -->
+                    <div id="precision-overlay"
+                        style="position:absolute; bottom:40px; left:50%; transform:translateX(-50%); color:var(--danger-color); font-family:var(--font-mono); font-weight:bold; font-size:24px; letter-spacing:3px; text-shadow:0 0 15px var(--danger-color); display:none; z-index:15; animation: pulse-fast 1s infinite alternate;">
+                        ⚠️ PRECISION MODE: ENGAGED</div>
+                    <div class="focus-layer-bg" id="feed-status">
+                        <div>WAITING FOR STREAM...</div>
+                    </div>
+                    <img id="focus-stream" class="focus-video" src="" style="display: none;">
+                    <div class="focus-overlay" id="focus-overlay-text">CAM 1 - INTEL REALSENSE D435i</div>
+                    <div class="focus-overlay-right">
+                        <span id="ai-count-badge"
+                            style="display:none; color:var(--success-color); font-weight:bold; font-size:16px;">CRABS:
+                            0</span>
+                        <span style="color:var(--text-main);">DEPTH 3D</span>
+                    </div>
+                </div>
+
+                <div class="camera-strip">
+                    <button class="cam-btn active" id="btn-cam-1" onclick="setFocus(1)">CAM 1</button>
+                    <button class="cam-btn" id="btn-cam-2" onclick="setFocus(2)">CAM 2</button>
+                    <button class="cam-btn" id="btn-cam-3" onclick="setFocus(3)">CAM 3</button>
+                    <button class="cam-btn" id="btn-cam-4" onclick="setFocus(4)">CAM 4</button>
+                    <button class="cam-btn" id="btn-cam-5" onclick="setFocus(5)">CAM 5</button>
+                    <button class="cam-btn" id="btn-cam-6" onclick="setFocus(6)">CAM 6</button>
+                    <button class="cam-btn"
+                        style="background:var(--bg-panel); border-color:var(--success-color); color:var(--success-color); font-weight:bold; margin-left:auto;"
+                        onclick="toggleCrosshair()">🎯 TOGGLE CROSSHAIRS</button>
+                </div>
+            </div>
+
+            <div class="panel telemetry-panel">
+                <div class="panel-header" style="justify-content: space-between;">
+                    <span>ROV TELEMETRY & CONTROL</span>
+                    <label for="stl-upload" class="btn-theme" style="padding: 5px 10px; font-size: 12px; cursor: pointer; background: rgba(0,229,255,0.1); border-color: var(--accent-color);">LOAD 3D STL</label>
+                    <input type="file" id="stl-upload" accept=".stl" style="display: none;" onchange="loadUserSTL(event)">
+                </div>
+
+                <!-- 3D IMU MODEL -->
+                <div id="imu-3d-container">
+                    <div class="imu-text-overlay" id="imu-text" style="z-index: 10;">ROLL: 0.00° | PITCH: 0.00°</div>
+                </div>
+
+                <div style="display: flex; gap: 5px;">
+                    <div id="sol1-indicator" class="sol-btn" style="flex:2;">BUBBLE: LOCKED</div>
+                    <div id="sol2-indicator" class="sol-btn" style="flex:2;">GRIPPER: OPEN</div>
+                    <div id="pid-indicator" class="sol-btn" style="flex:1;">PID HEADING (START)</div>
+                </div>
+
+                <div>
+                    <div class="data-row"><span class="data-label">SURGE</span><span class="data-value"
+                            id="val-surge">0.00</span></div>
+                    <div class="progress-bar-bg">
+                        <div class="progress-bar-fill" id="bar-surge" style="width: 50%; margin-left: 50%;"></div>
+                    </div>
+                    <div class="data-row"><span class="data-label">SWAY</span><span class="data-value"
+                            id="val-sway">0.00</span></div>
+                    <div class="progress-bar-bg">
+                        <div class="progress-bar-fill" id="bar-sway" style="width: 50%; margin-left: 50%;"></div>
+                    </div>
+                    <div class="data-row"><span class="data-label">HEAVE</span><span class="data-value"
+                            id="val-heave">0.00</span></div>
+                    <div class="progress-bar-bg">
+                        <div class="progress-bar-fill" id="bar-heave" style="width: 50%; margin-left: 50%;"></div>
+                    </div>
+                    <div class="data-row"><span class="data-label">YAW</span><span class="data-value"
+                            id="val-yaw">0.00</span></div>
+                    <div class="progress-bar-bg">
+                        <div class="progress-bar-fill" id="bar-yaw" style="width: 50%; margin-left: 50%;"></div>
+                    </div>
+                    <div class="data-row"><span class="data-label">SPEED MULTIPLIER</span><span class="data-value"
+                            id="val-speed">50%</span></div>
+                    <div class="progress-bar-bg">
+                        <div class="progress-bar-fill" id="bar-speed" style="width: 50%; background: #00ff66;"></div>
+                    </div>
+                </div>
+
+                <div id="arm-indicator" class="arm-btn">STATUS: KILLED</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TASK 1 TAB: PHOTOGRAMMETRY -->
+    <div id="tab-task1" class="tab-content" style="position:relative; flex-grow:1;">
+        <div class="panel" style="flex-grow: 1; display:flex; flex-direction:column;">
+            <div class="panel-header">PHOTOGRAMMETRY MEASUREMENT LAB</div>
+
+            <div style="display:flex; gap: 10px; margin-bottom:15px; align-items:center;">
+                <button class="btn-theme" onclick="takeSnapshot()" id="btn-snapshot">1. SNAPSHOT & FREEZE</button>
+                <div style="color:var(--text-muted); font-size:12px; font-family:var(--font-mono);">Click 2 points on
+                    image to measure.</div>
+
+                <button class="btn-theme" onclick="saveEvidence()" id="btn-evidence"
+                    style="display:none; color:var(--success-color); border-color:var(--success-color); margin-left:auto;">2.
+                    SAVE 2D EVIDENCE</button>
+                <button class="btn-theme" onclick="clearCanvas()">CLEAR</button>
+                <button class="btn-theme" onclick="generatePointCloud()" id="btn-ply"
+                    style="background: rgba(0,229,255,0.15); border-color: var(--accent-color); color: var(--accent-color);">3.
+                    AUTO GENERATE 3D PLY</button>
+                <button class="btn-theme" onclick="recordTransect()" id="btn-record"
+                    style="background: rgba(255,51,102,0.15); border-color: var(--danger-color); color: var(--danger-color); margin-left: auto;">🔴
+                    AUTO-RECORD TRANSECT (30s)</button>
+            </div>
+
+            <div id="canvas-wrapper"
+                style="flex-grow:1; background:#000; border: 1px solid var(--border-color); border-radius:4px; overflow:hidden; display:flex; justify-content:center; align-items:center; position:relative;">
+                <div id="canvas-placeholder" style="color:var(--text-muted); font-family:var(--font-mono);">AWAITING
+                    REAL-SENSE FRAME...</div>
+                <canvas id="photo-canvas"
+                    style="position:absolute; cursor:crosshair; max-width:100%; max-height:100%; object-fit:contain;"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- TASK 2 TAB -->
+    <div id="tab-task2" class="tab-content">
+        <div class="panel" style="flex-grow: 1; align-items:center;">
+            <div class="panel-header" style="width:100%">TASK 2: SMART ATLANTIC ALLIANCE - SPECIES AI</div>
+            <div style="font-family: var(--font-mono); color: var(--text-muted); text-align: center; margin-top: 20px;">
+                <h2 style="color:var(--success-color); margin-bottom:5px;">YOLOv8 CORE: ON STANDBY</h2>
+                <p style="margin-bottom:20px;">Target: European Green Crabs</p>
+                <button class="btn-theme" id="btn-toggle-ai" onclick="toggleAI()"
+                    style="border-color: var(--success-color); color: var(--success-color); padding: 15px 30px; font-size:18px;">✅
+                    START YOLO INFERENCE</button>
+            </div>
+
+            <div style="margin-top:20px;">
+                <a href="https://cbjfq.share.hsforms.com/2rHEWllQ5QO6D7Z4CwVM7IQ" target="_blank"
+                    style="text-decoration:none;">
+                    <button class="btn-theme"
+                        style="background: rgba(255,204,0,0.1); border-color: var(--warning-color); color: var(--warning-color); padding: 10px 20px;">
+                        📝 FILL OUT 2026 SPECIES REPORTING FORM
+                    </button>
+                </a>
+            </div>
+
+            <div
+                style="margin-top:20px; color:var(--text-muted); font-size:14px; font-family:var(--font-mono); max-width:600px; text-align:center;">
+                When inference is active, the backend neural engine will parse the active 'FOCUS STREAM' dynamically.
+                Bounding boxes and cumulative species counts will be seamlessly overlaid onto the live feed on your
+                DASHBOARD.
+            </div>
+        </div>
+    </div>
+
+    <!-- TASK 2.2 TAB: ICEBERG TRACKING -->
+    <div id="tab-task2_2" class="tab-content" style="flex-grow: 1;">
+        <div class="panel" style="flex-grow: 1; display:flex; flex-direction:column; overflow-y:auto;">
+            <div class="panel-header">TASK 2.2: ICEBERG TRACKING & THREAT ANALYSIS</div>
+
+            <div style="display:flex; gap:20px; flex-grow:1;">
+                <!-- Left Panel: Controls & Inputs -->
+                <div
+                    style="flex:1; display:flex; flex-direction:column; gap:15px; border-right: 1px solid var(--border-color); padding-right:15px; max-width: 450px;">
+                    <div class="diag-title">ICEBERG TELEMETRY</div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <div>
+                            <label class="settings-label">LATITUDE (North+)</label>
+                            <input type="number" id="ice-lat" value="46.75" step="0.001" class="settings-input">
+                        </div>
+                        <div>
+                            <label class="settings-label">LONGITUDE (West-)</label>
+                            <input type="number" id="ice-lon" value="-48.60" step="0.001" class="settings-input">
+                        </div>
+                        <div>
+                            <label class="settings-label">HEADING (°)</label>
+                            <input type="number" id="ice-head" value="65" step="1" class="settings-input">
+                        </div>
+                        <div>
+                            <label class="settings-label">KEEL DEPTH (m)</label>
+                            <input type="number" id="ice-keel" value="85" step="0.1" class="settings-input">
+                        </div>
+                    </div>
+                    <div style="display:flex; gap:10px; margin-top:10px;">
+                        <button class="btn-theme"
+                            style="flex:1; background:rgba(0,229,255,0.15); border-color:var(--accent-color); color:var(--accent-color); font-weight:bold; letter-spacing:1px;"
+                            onclick="calculateIcebergThreats()">CALCULATE & PLOT</button>
+                        <button class="btn-theme" id="btn-export-ice"
+                            style="flex:1; background:rgba(0,255,102,0.15); border-color:var(--success-color); color:var(--success-color); font-weight:bold; display:none;"
+                            onclick="saveIcebergEvidence()">EXPORT MAP</button>
+                    </div>
+
+                    <div class="diag-title" style="margin-top: 20px;">PLATFORM STATUS REPORT</div>
+                    <table
+                        style="width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 13px; text-align: left; background:#050a11;">
+                        <thead>
+                            <tr style="border-bottom: 2px solid var(--accent-color); color: var(--accent-color);">
+                                <th style="padding: 10px;">PLATFORM</th>
+                                <th style="padding: 10px;">SURFACE</th>
+                                <th style="padding: 10px;">SUBSEA</th>
+                            </tr>
+                        </thead>
+                        <tbody id="threat-tbody">
+                            <tr>
+                                <td colspan="3"
+                                    style="padding:15px; text-align:center; color:var(--text-muted); font-style:italic;">
+                                    Awaiting telemetric data calculation...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Right Panel: Canvas Map -->
+                <div style="flex:2; display:flex; flex-direction:column;">
+                    <div class="diag-title">TACTICAL MAP PLOTTER (CARTESIAN NM)</div>
+                    <div
+                        style="flex-grow:1; background:#000; border: 1px solid var(--border-color); border-radius:4px; position:relative; min-height: 400px; display:flex; justify-content:center; align-items:center;">
+                        <canvas id="ice-canvas" style="position:absolute; width:100%; height:100%;"></canvas>
+                        <span id="ice-map-ph"
+                            style="color:var(--text-muted); font-family:var(--font-mono); pointer-events:none;">CLICK
+                            CALCULATE TO RENDER TRACKING MAP</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TASK 2.5 TAB: HOLYROOD OBSERVATORY -->
+    <div id="tab-task2_5" class="tab-content" style="flex-grow: 1;">
+        <div class="panel" style="flex-grow: 1; display:flex; flex-direction:column; overflow-y:auto; padding: 25px;">
+            <div class="panel-header">TASK 2.5: SERVICE HOLYROOD SUBSEA OBSERVATORY</div>
+
+            <div style="display:flex; gap:30px; flex-grow:1; margin-top:20px;">
+                <!-- Left Panel: eDNA Frequency Calculator -->
+                <div
+                    style="flex:2; display:flex; flex-direction:column; gap:15px; border-right: 1px solid var(--border-color); padding-right:20px;">
+                    <div class="diag-title" style="color:var(--accent-color);">eDNA SPECIES FREQUENCY CALCULATOR (10
+                        pts)</div>
+                    <div
+                        style="display:flex; justify-content:space-between; align-items:center; background: rgba(0,229,255,0.05); padding: 15px; border: 1px solid var(--border-color); border-radius:4px;">
+                        <span style="color:var(--text-muted); font-size:14px;">Log the 'Number Seen' to instantly
+                            generate % frequencies for the judges.</span>
+                        <div style="font-family:var(--font-mono); font-size:18px;">TOTAL COUNT IS: <span id="edna-total"
+                                style="color:var(--accent-color); font-weight:bold; font-size:24px; margin-left:10px;">0</span>
+                        </div>
+                    </div>
+
+                    <table
+                        style="width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 15px; text-align: left; background:#0a0f18;">
+                        <thead>
+                            <tr style="border-bottom: 2px solid var(--accent-color); color: var(--accent-color);">
+                                <th style="padding: 12px;">SPECIES</th>
+                                <th style="padding: 12px; width: 140px; text-align:center;">NUMBER SEEN</th>
+                                <th style="padding: 12px; width: 160px; text-align:right;">% FREQUENCY</th>
+                            </tr>
+                        </thead>
+                        <tbody id="edna-tbody">
+                            <!-- JS evaluates this dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Right Panel: Physical Tasks Log -->
+                <div style="flex:1; display:flex; flex-direction:column; gap: 20px;">
+                    <!-- Hardware Deployment -->
+                    <div class="diag-title" style="color:var(--success-color);">PHYSICAL OPERATIONS CHECKLIST</div>
+
+                    <div style="background:#111; border: 1px solid #333; padding: 20px; border-radius: 6px;">
+                        <label
+                            style="color:var(--text-main); font-size:16px; font-weight:bold; display:flex; align-items:center; gap:15px; cursor:pointer;">
+                            <input type="checkbox" style="width:25px; height:25px; accent-color:var(--success-color);">
+                            1. RECOVER OLD eDNA SENSOR (5 pts)
+                        </label>
+                    </div>
+                    <div style="background:#111; border: 1px solid #333; padding: 20px; border-radius: 6px;">
+                        <label
+                            style="color:var(--text-main); font-size:16px; font-weight:bold; display:flex; align-items:center; gap:15px; cursor:pointer;">
+                            <input type="checkbox" style="width:25px; height:25px; accent-color:var(--success-color);">
+                            2. INSTALL NEW eDNA SENSOR (10 pts)
+                        </label>
+                    </div>
+                    <div style="background:#111; border: 1px solid #333; padding: 20px; border-radius: 6px;">
+                        <label
+                            style="color:var(--text-main); font-size:16px; font-weight:bold; display:flex; align-items:center; gap:15px; cursor:pointer;">
+                            <input type="checkbox" style="width:25px; height:25px; accent-color:var(--success-color);">
+                            3. CONNECT TO OBSERVATORY (10 pts)
+                        </label>
+                    </div>
+
+                    <!-- Biofouling System -->
+                    <div class="diag-title" style="margin-top: 15px; color:var(--warning-color);">BIOFOULING REMOVAL (10
+                        pts)</div>
+                    <div
+                        style="background:#111; border: 1px solid #333; padding: 20px; border-radius: 6px; display:flex; flex-direction:column; gap:20px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <span style="color:var(--text-muted); font-size:14px; font-weight:bold;">TARGET
+                                COLOR:</span>
+                            <select id="bio-color" class="settings-input"
+                                style="width:140px; border-color:var(--warning-color); font-size:16px;"
+                                onchange="document.getElementById('btn-bio-rst').click()">
+                                <option value="BLUE">BLUE</option>
+                                <option value="ORANGE">ORANGE</option>
+                            </select>
+                        </div>
+
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <span style="color:var(--text-muted); font-size:14px; font-weight:bold;">TRACK
+                                ROTATIONS:</span>
+                            <div style="display:flex; gap:12px;">
+                                <button class="btn-theme" style="padding: 10px 20px; font-size: 16px;"
+                                    onclick="addBioRotation(1)">1</button>
+                                <button class="btn-theme" style="padding: 10px 20px; font-size: 16px;"
+                                    onclick="addBioRotation(2)">2</button>
+                                <button class="btn-theme" style="padding: 10px 20px; font-size: 16px;"
+                                    onclick="addBioRotation(3)">3</button>
+                                <button class="btn-theme" id="btn-bio-rst"
+                                    style="padding: 10px 15px; background:rgba(255,51,102,0.1); color:var(--danger-color); border-color:var(--danger-color);"
+                                    onclick="addBioRotation(0)">RST</button>
+                            </div>
+                        </div>
+                        <div id="bio-status"
+                            style="font-family:var(--font-mono); font-size:16px; text-align:center; font-weight:bold; color:var(--text-main); margin-top:10px; padding:15px; background:#000; border-radius:4px; border:1px dashed #555;">
+                            AWAITING OPERATIONS: ROTATE TEE
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+    </div>
+
+    <!-- SETTINGS TAB -->
+    <div id="tab-settings" class="tab-content">
+        <div class="panel" style="flex-grow: 1; overflow-y: auto; max-width: 800px; margin: 0 auto; width: 100%;">
+            <div class="panel-header">SYSTEM CONFIGURATION & CALIBRATION</div>
+
+            <div class="settings-group">
+                <label class="settings-label">CAMERA RENAMING (DYNAMIC ALIASES)</label>
+                <div style="display: flex; flex-direction:column; gap:5px;">
+                    <input type="text" id="cam1-name" value="CAM 1" class="settings-input">
+                    <input type="text" id="cam2-name" value="CAM 2" class="settings-input">
+                    <input type="text" id="cam3-name" value="CAM 3" class="settings-input">
+                    <input type="text" id="cam4-name" value="CAM 4" class="settings-input">
+                    <input type="text" id="cam5-name" value="CAM 5" class="settings-input">
+                    <input type="text" id="cam6-name" value="CAM 6" class="settings-input">
+                </div>
+            </div>
+
+            <div class="settings-group">
+                <label class="settings-label">TASK CAMERA CONFIGURATION</label>
+                <div
+                    style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-family:var(--font-mono); font-size: 14px; margin-bottom:15px;">
+                    <div>
+                        <label style="color:var(--text-muted); display:block; margin-bottom:5px;">TASK 1: SEABED</label>
+                        <select id="bind-task1" class="settings-input" style="font-size:12px;">
+                            <option value="1">CAM 1</option>
+                            <option value="2">CAM 2</option>
+                            <option value="3">CAM 3</option>
+                            <option value="4">CAM 4</option>
+                            <option value="5">CAM 5</option>
+                            <option value="6">CAM 6</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="color:var(--text-muted); display:block; margin-bottom:5px;">TASK 2: SMART
+                            ATLANTIC</label>
+                        <select id="bind-task2" class="settings-input" style="font-size:12px;">
+                            <option value="1">CAM 1</option>
+                            <option value="2">CAM 2</option>
+                            <option value="3" selected>CAM 3</option>
+                            <option value="4">CAM 4</option>
+                            <option value="5">CAM 5</option>
+                            <option value="6">CAM 6</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="settings-group">
+                <label class="settings-label">CALIBRATION & CORRECTION</label>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <span style="font-family:var(--font-mono); font-size:12px; color:var(--text-muted)">Water Refraction
+                        Multiplier (Flat Port Acrylic)</span>
+                    <div style="display:flex; gap:10px;">
+                        <input type="number" id="input-water-factor" value="1.33" step="0.01" class="settings-input"
+                            style="width: 100px;">
+                    </div>
+                </div>
+                <div style="display:flex; gap:10px;">
+                    <button class="btn-theme" style="flex:1" onclick="saveSettings()">SAVE REGISTRY</button>
+                    <button class="btn-theme" style="flex:1" onclick="zeroIMU()">ZERO IMU PITCH/ROLL</button>
+                </div>
+            </div>
+
+            <div class="settings-group">
+                <label class="settings-label">CONTROLLER DEADZONE (<span id="dz-val">0.15</span>)</label>
+                <input type="range" id="input-deadzone" min="0.0" max="0.3" step="0.01" value="0.15"
+                    oninput="updateControlsMeta()" class="settings-input">
+            </div>
+
+            <div class="settings-group">
+                <label class="settings-label">THRUSTER INVERSIONS</label>
+                <div
+                    style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-family:var(--font-mono); font-size: 14px;">
+                    <label><input type="checkbox" id="inv-surge" onchange="updateControlsMeta()"> Inv Surge</label>
+                    <label><input type="checkbox" id="inv-sway" onchange="updateControlsMeta()"> Inv Sway</label>
+                    <label><input type="checkbox" id="inv-heave" onchange="updateControlsMeta()"> Inv Heave</label>
+                    <label><input type="checkbox" id="inv-yaw" onchange="updateControlsMeta()"> Inv Yaw</label>
+                </div>
+            </div>
+
+            <div class="settings-group">
+                <label class="settings-label">VISUAL GAMEPAD CONFIGURATION (AUTO-DETECT)</label>
+                <div
+                    style="color:var(--text-muted); font-size:12px; margin-bottom:10px; font-family:var(--font-mono); border: 1px dashed var(--border-color); padding: 5px; text-align: center; background: rgba(0, 0, 0, 0.5);">
+                    🔒 SAFETY LOCK: Motion Axes (Surge, Sway, Heave, Yaw) are hardcoded to Analog Sticks.
+                </div>
+                <div style="display: flex; gap: 20px; align-items: stretch; margin-bottom:15px; margin-top:10px;">
+                    <!-- LEFT COLUMN -->
+                    <div style="flex:1; display:flex; flex-direction:column; gap:10px; justify-content:center;">
+                        <div class="bind-row">
+                            <span class="bind-label">BUBBLE CURTAIN</span>
+                            <button class="bind-btn" id="btn-bind-sol1" onclick="listenBind('sol1')">BTN 12</button>
+                        </div>
+                        <div class="bind-row">
+                            <span class="bind-label">CROSSHAIR</span>
+                            <button class="bind-btn" id="btn-bind-cross" onclick="listenBind('cross')">BTN 8</button>
+                        </div>
+                        <div class="bind-row">
+                            <span class="bind-label">CAM PREV (L1)</span>
+                            <button class="bind-btn" id="btn-bind-camprev" onclick="listenBind('camprev')">BTN
+                                4</button>
+                        </div>
+                    </div>
+
+                    <!-- CENTER VISUAL -->
+                    <div
+                        style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; background:#050a11; border:1px solid #1a2c42; border-radius:8px; padding:15px; position:relative;">
+                        <svg width="140" height="90" viewBox="0 0 100 70" xmlns="http://www.w3.org/2000/svg">
+                            <path
+                                d="M 20 20 C 10 20, 5 35, 5 50 C 5 60, 15 65, 25 55 C 30 50, 40 45, 50 45 C 60 45, 70 50, 75 55 C 85 65, 95 60, 95 50 C 95 35, 90 20, 80 20 Z"
+                                fill="#112233" stroke="var(--accent-color)" stroke-width="2" />
+                            <circle cx="25" cy="40" r="8" fill="#000" stroke="var(--accent-color)" />
+                            <circle cx="75" cy="35" r="8" fill="#000" stroke="var(--accent-color)" />
+                            <rect x="25" y="15" width="15" height="4" fill="var(--accent-color)" />
+                            <rect x="60" y="15" width="15" height="4" fill="var(--accent-color)" />
+                        </svg>
+                        <div id="live-gp-feedback"
+                            style="margin-top:15px; font-family:var(--font-mono); font-size:12px; color:var(--text-muted); font-weight:bold; letter-spacing:1px; text-align:center;">
+                            STANDBY</div>
+                    </div>
+
+                    <!-- RIGHT COLUMN -->
+                    <div style="flex:1; display:flex; flex-direction:column; gap:10px; justify-content:center;">
+                        <div class="bind-row">
+                            <span class="bind-label">MAIN GRIPPER</span>
+                            <button class="bind-btn" id="btn-bind-sol2" onclick="listenBind('sol2')">BTN 15</button>
+                        </div>
+                        <div class="bind-row">
+                            <span class="bind-label">SECONDARY GRIPPER</span>
+                            <button class="bind-btn" id="btn-bind-secgripper" onclick="listenBind('secgripper')">BTN
+                                14</button>
+                        </div>
+                        <div class="bind-row">
+                            <span class="bind-label">PRECISION</span>
+                            <button class="bind-btn" id="btn-bind-precision" onclick="listenBind('precision')">BTN
+                                6</button>
+                        </div>
+                        <div class="bind-row">
+                            <span class="bind-label">CAM NEXT (R1)</span>
+                            <button class="bind-btn" id="btn-bind-camnext" onclick="listenBind('camnext')">BTN
+                                5</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <button class="btn-theme"
+                style="margin-top: 20px; background: rgba(255, 51, 102, 0.2); border-color: var(--danger-color); color: var(--danger-color)"
+                onclick="restartSystem()">RESTART SECURE CORE</button>
+        </div>
+    </div>
+
+    <!-- PRE-FLIGHT MODAL -->
+    <div class="modal-overlay" id="diag-modal">
+        <div class="modal-content">
+            <div class="modal-title"><span>PRE-FLIGHT DIAGNOSTICS</span></div>
+            <div class="diag-section">
+                <div class="diag-title">1. CORE SYSTEM <span id="chk-core"
+                        class="status-badge bg-wait">MEASURING...</span></div>
+                <div class="diag-row"><span>WebSocket Link</span><span id="diag-ws"
+                        style="color:var(--danger-color)">DISCONNECTED</span></div>
+            </div>
+            <div class="diag-section">
+                <div class="diag-title">2. ESP32 MOTOR CONTROLLER <span id="chk-esp"
+                        class="status-badge bg-wait">MEASURING...</span></div>
+                <div class="diag-row"><span>Serial Status</span><span id="diag-esp"
+                        style="color:var(--danger-color)">AWAITING</span></div>
+                <div class="diag-row"><span>IMU State</span><span id="diag-imu"
+                        style="color:var(--danger-color)">AWAITING</span></div>
+            </div>
+            <div class="diag-section">
+                <div class="diag-title">3. PERIPHERAL INPUT <span id="chk-gp" class="status-badge bg-wait">WAITING
+                        INPUT</span></div>
+                <div style="color:var(--text-muted); font-size:12px; margin-bottom:10px;">Move axis bounds globally to
+                    verify browser registration</div>
+            </div>
+            <div class="modal-actions">
+                <button class="modal-btn btn-close" onclick="closeDiag()">ABORT</button>
+                <button id="btn-master-auth" class="modal-btn btn-launch" onclick="unlockSystem()">AUTHORIZE
+                    LAUNCH</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // SYSTEM CONTEXT & LOCAL STORAGE INIT
+        // ==========================================
+        const PI_IP = window.location.hostname || "172.17.30.91";
+        const WS_URL = `ws://${PI_IP}:8000/ws/control`;
+
+        // Define settings
+        let camNames = ["CAM 1 (3D)", "CAM 2", "CAM 3", "CAM 4", "CAM 5", "CAM 6"];
+        let DEADZONE = 0.15;
+        let INV_SURGE = 1, INV_SWAY = 1, INV_HEAVE = 1, INV_YAW = 1;
+        let WATER_FACTOR = 1.33;
+        let pitch_offset = 0.0, roll_offset = 0.0;
+        let currentRoll = 0.0, currentPitch = 0.0;
+        let pidActive = 0;
+        let lastMenuToggle = 0;
+
+        let gpBinds = { sol1: 12, sol2: 15, secgripper: 14, cross: 8, camprev: 4, camnext: 5, precision: 6 };
+
+        function loadSettings() {
+            if (localStorage.getItem('nemesis_cams')) camNames = JSON.parse(localStorage.getItem('nemesis_cams'));
+            if (localStorage.getItem('nemesis_water')) WATER_FACTOR = parseFloat(localStorage.getItem('nemesis_water'));
+            if (localStorage.getItem('nemesis_gpbinds')) gpBinds = JSON.parse(localStorage.getItem('nemesis_gpbinds'));
+
+            if (localStorage.getItem('nemesis_bind1')) document.getElementById('bind-task1').value = localStorage.getItem('nemesis_bind1');
+            if (localStorage.getItem('nemesis_bind2')) document.getElementById('bind-task2').value = localStorage.getItem('nemesis_bind2');
+
+            // Set UI buttons
+            if (document.getElementById('btn-bind-sol1')) {
+                document.getElementById('btn-bind-sol1').innerText = `BTN ${gpBinds.sol1}`;
+                document.getElementById('btn-bind-sol2').innerText = `BTN ${gpBinds.sol2}`;
+                document.getElementById('btn-bind-secgripper').innerText = `BTN ${gpBinds.secgripper}`;
+                document.getElementById('btn-bind-cross').innerText = `BTN ${gpBinds.cross}`;
+                document.getElementById('btn-bind-camprev').innerText = `BTN ${gpBinds.camprev}`;
+                document.getElementById('btn-bind-camnext').innerText = `BTN ${gpBinds.camnext}`;
+                document.getElementById('btn-bind-precision').innerText = `BTN ${gpBinds.precision}`;
+            }
+
+            for (let i = 0; i < 6; i++) {
+                if (document.getElementById(`cam${i + 1}-name`)) document.getElementById(`cam${i + 1}-name`).value = camNames[i];
+                if (document.getElementById(`btn-cam-${i + 1}`)) document.getElementById(`btn-cam-${i + 1}`).innerText = camNames[i];
+            }
+            document.getElementById('input-water-factor').value = WATER_FACTOR;
+        }
+
+        function saveSettings() {
+            for (let i = 0; i < 6; i++) {
+                if (document.getElementById(`cam${i + 1}-name`)) camNames[i] = document.getElementById(`cam${i + 1}-name`).value;
+            }
+            WATER_FACTOR = parseFloat(document.getElementById('input-water-factor').value);
+
+            localStorage.setItem('nemesis_cams', JSON.stringify(camNames));
+            localStorage.setItem('nemesis_water', WATER_FACTOR);
+            localStorage.setItem('nemesis_gpbinds', JSON.stringify(gpBinds));
+            localStorage.setItem('nemesis_bind1', document.getElementById('bind-task1').value);
+            localStorage.setItem('nemesis_bind2', document.getElementById('bind-task2').value);
+
+            for (let i = 0; i < 6; i++) {
+                if (document.getElementById(`btn-cam-${i + 1}`)) document.getElementById(`btn-cam-${i + 1}`).innerText = camNames[i];
+            }
+            // Update active label
+            setFocus(currentCamId);
+            alert("Settings Saved!");
+        }
+
+        function zeroIMU() {
+            pitch_offset = currentPitch + pitch_offset;
+            roll_offset = currentRoll + roll_offset;
+            alert(`IMU Zeroed successfully. New Offsets -> Pitch: ${pitch_offset.toFixed(2)}, Roll: ${roll_offset.toFixed(2)}`);
+        }
+
+        loadSettings(); // boot
+
+        let ws;
+        let isArmed = false;
+        let systemUnlocked = false;
+
+        const focusStream = document.getElementById('focus-stream');
+        const armIndicator = document.getElementById('arm-indicator');
+
+        // ==========================================
+        // TAB NAVIGATOR
+        // ==========================================
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById('tab-' + tabId).classList.add('active');
+
+            // Task-Camera Binding
+            if (tabId === 'task1') setFocus(parseInt(document.getElementById('bind-task1').value));
+            else if (tabId === 'task2') setFocus(parseInt(document.getElementById('bind-task2').value));
+        }
+
+        // ==========================================
+        // THREE.JS IMU VISUALIZATION
+        // ==========================================
+        let scene, camera, renderer, rovMesh;
+        function init3D() {
+            const container = document.getElementById('imu-3d-container');
+            if(renderer) return;
+
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.1, 1000);
+            
+            renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            container.appendChild(renderer.domElement);
+
+            // Default Box until STL is loaded
+            const geometry = new THREE.BoxGeometry(4, 1.5, 3);
+            const material = new THREE.MeshPhongMaterial({ color: 0x00e5ff, wireframe: true });
+            rovMesh = new THREE.Mesh(geometry, material);
+            scene.add(rovMesh);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 1);
+            dirLight.position.set(5, 5, 5);
+            scene.add(dirLight);
+
+            const dirLight2 = new THREE.DirectionalLight(0xffffff, 0.5);
+            dirLight2.position.set(-5, -5, 5);
+            scene.add(dirLight2);
+
+            scene.add(new THREE.AmbientLight(0x404040, 0.8));
+
+            camera.position.z = 8; camera.position.y = 2; camera.lookAt(0, 0, 0);
+            animate3D();
+        }
+
+        function loadUserSTL(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const contents = e.target.result;
+                const loader = new THREE.STLLoader();
+                try {
+                    const geometry = loader.parse(contents);
+                    
+                    // Center and scale the geometry dynamically
+                    geometry.computeBoundingBox();
+                    geometry.computeBoundingSphere();
+                    geometry.center();
+                    
+                    // Calculate scale to fit inside camera view
+                    const radius = geometry.boundingSphere.radius;
+                    const scale = 3.5 / radius; // Adjust scale dynamically
+                    geometry.scale(scale, scale, scale);
+
+                    // Solid yellow material for the MATE ROV, with some gloss
+                    const material = new THREE.MeshPhongMaterial({ 
+                        color: 0xffcc00, 
+                        specular: 0x111111,
+                        shininess: 100 
+                    });
+
+                    const mesh = new THREE.Mesh(geometry, material);
+                    
+                    // Replace existing mesh
+                    if (rovMesh) scene.remove(rovMesh);
+                    rovMesh = mesh;
+                    // Rotate STL to correct default orientation (adjust if STL is exported on side)
+                    rovMesh.rotation.x = -Math.PI / 2;
+                    scene.add(rovMesh);
+                    
+                    alert("3D ROV Model Loaded Successfully!");
+                } catch (err) {
+                    alert("Failed to parse STL file: " + err.message);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function animate3D() {
+            requestAnimationFrame(animate3D);
+            if(rovMesh) {
+                // Apply IMU rotations relative to the default orientation
+                // The STL mesh might need offset tweaks depending on its original CAD export axes
+                rovMesh.rotation.x = (-Math.PI / 2) + currentPitch * (Math.PI / 180);
+                rovMesh.rotation.y = -currentYaw * (Math.PI / 180);
+                rovMesh.rotation.z = -currentRoll * (Math.PI / 180);
+            }
+            renderer.render(scene, camera);
+        }
+        setTimeout(init3D, 500);
+
+        // ==========================================
+        // PRE-FLIGHT LOGIC
+        // ==========================================
+        let flagCore = false, flagEsp = false, flagGp = false;
+        function openDiag() { document.getElementById('diag-modal').style.display = 'flex'; }
+        function closeDiag() { document.getElementById('diag-modal').style.display = 'none'; }
+        function unlockSystem() {
+            systemUnlocked = true;
+            document.getElementById('div-lockout').style.display = 'none';
+            closeDiag();
+        }
+        function checkMasterAuth() {
+            if (flagCore && flagEsp && flagGp) {
+                document.getElementById('btn-master-auth').classList.add('visible');
+                document.getElementById('chk-gp').className = 'status-badge bg-pass'; document.getElementById('chk-gp').innerText = 'PASSED';
+            }
+        }
+
+        function updateControlsMeta() {
+            DEADZONE = parseFloat(document.getElementById('input-deadzone').value);
+            document.getElementById('dz-val').innerText = DEADZONE.toFixed(2);
+            INV_SURGE = document.getElementById('inv-surge').checked ? -1 : 1;
+            INV_SWAY = document.getElementById('inv-sway').checked ? -1 : 1;
+            INV_HEAVE = document.getElementById('inv-heave').checked ? -1 : 1;
+            INV_YAW = document.getElementById('inv-yaw').checked ? -1 : 1;
+        }
+
+        // ==========================================
+        // FOCUS FEATURE (LAZY LOADING)
+        // ==========================================
+        let currentCamId = 1; let lastCamSwitchTime = 0;
+        function setFocus(camId) {
+            currentCamId = camId;
+            let camName = camNames[camId - 1]; // From array
+            for (let i = 1; i <= 6; i++) {
+                let btn = document.getElementById(`btn-cam-${i}`);
+                if (btn) btn.classList.remove('active');
+            }
+            if (document.getElementById(`btn-cam-${camId}`)) {
+                document.getElementById(`btn-cam-${camId}`).classList.add('active');
+            }
+            document.getElementById('focus-overlay-text').innerText = camName;
+            focusStream.style.display = 'none'; focusStream.src = "";
+            setTimeout(() => { focusStream.src = `http://${PI_IP}:8000/stream/${camId}`; }, 50);
+            focusStream.onload = function () { focusStream.style.display = 'block'; };
+        }
+        setTimeout(() => setFocus(1), 500);
+
+        let crosshairActive = false;
+        function toggleCrosshair() {
+            crosshairActive = !crosshairActive;
+            document.getElementById('crosshair').style.display = crosshairActive ? 'block' : 'none';
+        }
+
+        // ==========================================
+        // WEBSOCKET TELEMETRY
+        // ==========================================
+        function connectWebSocket() {
+            ws = new WebSocket(WS_URL);
+
+            ws.onopen = () => {
+                document.getElementById('ws-dot').className = 'dot dot-green';
+                document.getElementById('ws-status').innerText = 'WS: ONLINE';
+                document.getElementById('diag-ws').style.color = 'var(--success-color)';
+                document.getElementById('diag-ws').innerText = 'CONNECTED';
+                flagCore = true; checkMasterAuth();
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    if (data.type === "diagnostic") {
+                        if (data.esp32_status === "ONLINE") {
+                            flagEsp = true; document.getElementById('chk-esp').className = 'status-badge bg-pass'; document.getElementById('chk-esp').innerText = 'PASSED';
+                            document.getElementById('diag-esp').innerText = 'OK'; document.getElementById('diag-esp').style.color = 'var(--success-color)';
+                        }
+                        document.getElementById('chk-core').className = 'status-badge bg-pass'; document.getElementById('chk-core').innerText = 'PASSED';
+
+                        if (data.imu) {
+                            currentRoll = (data.imu.roll || 0.0) - roll_offset;
+                            currentPitch = (data.imu.pitch || 0.0) - pitch_offset;
+                            document.getElementById('imu-text').innerText = `ROLL: ${currentRoll.toFixed(2)}° | PITCH: ${currentPitch.toFixed(2)}°`;
+                            document.getElementById('diag-imu').innerText = data.imu.connected ? 'CONNECTED' : 'DISCONNECTED';
+                            document.getElementById('diag-imu').style.color = data.imu.connected ? 'var(--success-color)' : 'var(--warning-color)';
+                        }
+                        if (data.ai_count !== undefined && aiEnabled) {
+                            document.getElementById('ai-count-badge').style.display = 'block';
+                            document.getElementById('ai-count-badge').innerText = `CRABS: ${data.ai_count}`;
+                        } else {
+                            document.getElementById('ai-count-badge').style.display = 'none';
+                        }
+
+                        checkMasterAuth();
+                    }
+                } catch (e) { }
+            };
+
+            ws.onclose = () => {
+                document.getElementById('ws-dot').className = 'dot dot-red';
+                document.getElementById('ws-status').innerText = 'WS: OFFLINE';
+                document.getElementById('diag-ws').style.color = 'var(--danger-color)';
+                flagCore = false;
+                setTimeout(connectWebSocket, 2000);
+            };
+        }
+
+        // ==========================================
+        // GAMEPAD API
+        // ==========================================
+        window.addEventListener("gamepadconnected", (e) => {
+            document.getElementById('gp-dot').className = 'dot dot-green';
+            document.getElementById('gp-status').innerText = `PAD: CON`;
+        });
+        window.addEventListener("gamepaddisconnected", (e) => {
+            document.getElementById('gp-dot').className = 'dot dot-yellow'; document.getElementById('gp-status').innerText = 'PAD: D/C';
+            isArmed = false; armIndicator.className = 'arm-btn'; armIndicator.innerText = 'STATUS: KILLED';
+        });
+
+        function applyDeadzone(val) {
+            if (Math.abs(val) < DEADZONE) return 0.0;
+            return (val > 0 ? 1 : -1) * ((Math.abs(val) - DEADZONE) / (1.0 - DEADZONE));
+        }
+
+        function updateAxisUI(id, val, isUnsigned = false) {
+            document.getElementById(`val-${id}`).innerText = isUnsigned ? `${Math.round(val * 100)}%` : val.toFixed(2);
+            const box = document.getElementById(`bar-${id}`);
+            if (isUnsigned) { box.style.width = `${val * 100}%`; box.style.marginLeft = '0%'; return; }
+            if (val < 0) { box.style.width = `${Math.abs(val) * 100}%`; box.style.marginLeft = '0%'; box.style.float = 'right'; }
+            else { box.style.width = `${Math.abs(val) * 100}%`; box.style.marginLeft = '50%'; box.style.float = 'none'; }
+        }
+
+        let lastPidToggle = 0;
+        let sol1State = false; let sol2State = false; let secGripperState = false;
+        let lastSol1Toggle = 0; let lastSol2Toggle = 0; let lastSecGripperToggle = 0;
+        function recordTransect() {
+            const btn = document.getElementById('btn-record');
+            btn.innerText = "RECORDING... (30s)"; btn.disabled = true;
+            fetch(`http://${PI_IP}:8000/api/record_transect`, { method: "POST" })
+                .then(res => res.json())
+                .then(data => { alert(data.status || data.error); btn.innerText = "🔴 AUTO-RECORD TRANSECT (30s)"; btn.disabled = false; })
+                .catch(e => { alert("Recording failed: " + e); btn.innerText = "🔴 AUTO-RECORD TRANSECT (30s)"; btn.disabled = false; });
+        }
+
+        let listeningAction = null;
+        function listenBind(actionKey) {
+            listeningAction = actionKey;
+            document.querySelectorAll('.bind-btn').forEach(b => b.classList.remove('listening'));
+            const btn = document.getElementById(`btn-bind-${actionKey}`);
+            btn.classList.add('listening');
+            btn.innerText = "PRESS...";
+            const fb = document.getElementById('live-gp-feedback');
+            if (fb) { fb.innerText = "WAITING FOR INPUT..."; fb.style.color = "var(--warning-color)"; }
+        }
+
+        function controlLoop() {
+            const gamepads = navigator.getGamepads ? navigator.getGamepads() : [];
+            const gp = gamepads[0];
+
+            if (gp) {
+                // Interactive Listener Mode
+                if (listeningAction) {
+                    for (let i = 0; i < gp.buttons.length; i++) {
+                        if (gp.buttons[i].pressed) {
+                            gpBinds[listeningAction] = i;
+                            const btn = document.getElementById(`btn-bind-${listeningAction}`);
+                            if (btn) { btn.innerText = `BTN ${i}`; btn.classList.remove('listening'); }
+
+                            const fb = document.getElementById('live-gp-feedback');
+                            if (fb) { fb.innerText = `MAPPED TO BTN ${i}`; fb.style.color = "var(--success-color)"; }
+
+                            listeningAction = null;
+                            saveSettings();
+                            break;
+                        }
+                    }
+                    setTimeout(controlLoop, 50);
+                    return; // Skip normal control logic while listening
+                }
+
+                // Live Feedback Background Scanner
+                let activeBtn = "NONE";
+                for (let i = 0; i < gp.buttons.length; i++) { if (gp.buttons[i].pressed) activeBtn = `BTN ${i}`; }
+                const fb = document.getElementById('live-gp-feedback');
+                if (fb && !listeningAction) {
+                    if (activeBtn !== "NONE") { fb.innerText = `READING: ${activeBtn}`; fb.style.color = "var(--accent-color)"; }
+                    else { fb.innerText = `STANDBY`; fb.style.color = "var(--text-muted)"; }
+                }
+
+                let axisMoved = false;
+                for (let a of gp.axes) { if (Math.abs(a) > 0.5) axisMoved = true; }
+                if (axisMoved) { flagGp = true; checkMasterAuth(); }
+
+                let now = Date.now();
+                if (now - lastCamSwitchTime > 300) {
+                    if (gp.buttons[gpBinds.camprev]?.pressed) { let n = currentCamId - 1; setFocus((n < 1) ? 6 : n); lastCamSwitchTime = now; }
+                    if (gp.buttons[gpBinds.camnext]?.pressed) { let n = currentCamId + 1; setFocus((n > 6) ? 1 : n); lastCamSwitchTime = now; }
+                    if (gp.buttons[gpBinds.cross]?.pressed) { toggleCrosshair(); lastCamSwitchTime = now; }
+                }
+
+                if (!systemUnlocked) {
+                    let btnPressed = false;
+                    for (let i = 0; i < 18; i++) { if (gp.buttons[i]?.pressed) btnPressed = true; }
+                    if (btnPressed) { flagGp = true; checkMasterAuth(); }
+
+                    sendControl(0, 0, 0, 0, 0, 0, 0);
+                    setTimeout(controlLoop, 50);
+                    return;
+                }
+
+                if (gp.buttons[9]?.pressed && (now - lastMenuToggle > 500)) {
+                    switchTab('settings');
+                    lastMenuToggle = now;
+                }
+
+                if (gp.buttons[0]?.pressed || gp.buttons[1]?.pressed || gp.buttons[3]?.pressed) {
+                    isArmed = true; armIndicator.className = 'arm-btn armed'; armIndicator.innerText = 'STATUS: ARMED';
+                }
+                if (gp.buttons[2]?.pressed) { isArmed = false; armIndicator.className = 'arm-btn'; armIndicator.innerText = 'STATUS: KILLED'; }
+
+                if (!isArmed) {
+                    sendControl(0, 0, 0, 0, 0, 0, 0);
+                    updateAxisUI('surge', 0); updateAxisUI('sway', 0); updateAxisUI('heave', 0); updateAxisUI('yaw', 0); updateAxisUI('speed', 0, true);
+                } else {
+                    let r2_val = gp.buttons[7] ? gp.buttons[7].value : 0;
+                    let speed = 0.5 + (r2_val * 0.5);
+                    if (gp.buttons[gpBinds.precision]?.pressed) {
+                        speed = speed * 0.3; // Precision Mode (L2)
+                        document.getElementById('precision-overlay').style.display = 'block';
+                    } else {
+                        document.getElementById('precision-overlay').style.display = 'none';
+                    }
+                    const surge = applyDeadzone(-(gp.axes[1] || 0)) * INV_SURGE * speed;
+                    const sway = applyDeadzone((gp.axes[0] || 0)) * INV_SWAY * speed;
+                    const yaw = applyDeadzone((gp.axes[2] || 0)) * INV_YAW * speed;
+                    const heave = applyDeadzone(-(gp.axes[3] || 0)) * INV_HEAVE * speed;
+
+                    updateAxisUI('surge', surge); updateAxisUI('sway', sway); updateAxisUI('heave', heave); updateAxisUI('yaw', yaw); updateAxisUI('speed', speed, true);
+
+                    if (gp.buttons[gpBinds.sol1]?.pressed && (now - lastSol1Toggle > 500)) { sol1State = !sol1State; lastSol1Toggle = now; }
+                    if (gp.buttons[gpBinds.sol2]?.pressed && (now - lastSol2Toggle > 500)) { sol2State = !sol2State; lastSol2Toggle = now; }
+                    if (gp.buttons[gpBinds.secgripper]?.pressed && (now - lastSecGripperToggle > 500)) { secGripperState = !secGripperState; lastSecGripperToggle = now; }
+
+                    const s1_ind = document.getElementById('sol1-indicator');
+                    if (s1_ind) {
+                        s1_ind.className = sol1State ? 'sol-btn active' : 'sol-btn';
+                        s1_ind.innerText = sol1State ? 'BUBBLE: RELEASED' : 'BUBBLE: LOCKED';
+                    }
+
+                    const s2_ind = document.getElementById('sol2-indicator');
+                    if (s2_ind) {
+                        s2_ind.className = sol2State ? 'sol-btn active' : 'sol-btn';
+                        s2_ind.innerText = sol2State ? 'GRIPPER: CLOSED' : 'GRIPPER: OPEN';
+                    }
+
+                    let sols_byte = (sol1State ? 1 : 0) | (sol2State ? 2 : 0) | (secGripperState ? 4 : 0);
+
+                    if (gp.buttons[9]?.pressed && (now - lastPidToggle > 500)) {
+                        pidActive = 1 - pidActive; // Toggle
+                        lastPidToggle = now;
+                    }
+                    document.getElementById('pid-indicator').className = pidActive ? 'sol-btn active' : 'sol-btn';
+
+                    sendControl(surge, sway, heave, yaw, 1, sols_byte, pidActive);
+                }
+            }
+            setTimeout(controlLoop, 50);
+        }
+
+        function sendControl(su, sw, he, ya, ar, so = 0, pi = 0) {
+            if (ws && ws.readyState === WebSocket.OPEN) { ws.send(JSON.stringify({ surge: su, sway: sw, heave: he, yaw: ya, arm: ar, sols: so, pid_enable: pi })); }
+        }
+
+        connectWebSocket();
+        controlLoop();
+
+        // ==========================================
+        // PHOTOGRAMMETRY LOGIC (TASK 1)
+        // ==========================================
+        const photoCanvas = document.getElementById('photo-canvas');
+        const ctx = photoCanvas.getContext('2d');
+        let measurePoints = [];
+        let rImageScaleX = 1.0, rImageScaleY = 1.0;
+        let isSnapshotActive = false;
+
+        function clearCanvas() {
+            ctx.clearRect(0, 0, photoCanvas.width, photoCanvas.height);
+            measurePoints = [];
+            isSnapshotActive = false;
+            document.getElementById('canvas-placeholder').style.display = 'block';
+            document.getElementById('btn-evidence').style.display = 'none';
+        }
+
+        function takeSnapshot() {
+            clearCanvas();
+            document.getElementById('btn-snapshot').innerText = "LOADING...";
+
+            fetch(`http://${PI_IP}:8000/api/snapshot`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.error) {
+                        alert(data.error);
+                        document.getElementById('btn-snapshot').innerText = "1. SNAPSHOT & FREEZE (CAM 1)";
+                        return;
+                    }
+
+                    let img = new Image();
+                    img.onload = () => {
+                        document.getElementById('canvas-placeholder').style.display = 'none';
+                        // We match canvas resolution to the image so mouse coordinates precisely match backend pixels
+                        photoCanvas.width = img.width;
+                        photoCanvas.height = img.height;
+
+                        ctx.drawImage(img, 0, 0, img.width, img.height);
+                        isSnapshotActive = true;
+                        measurePoints = [];
+                    };
+                    img.src = data.image;
+                    document.getElementById('btn-snapshot').innerText = "1. SNAPSHOT & FREEZE (CAM 1)";
+                }).catch(e => {
+                    alert("Failed to connect to API.");
+                    document.getElementById('btn-snapshot').innerText = "1. SNAPSHOT & FREEZE (CAM 1)";
+                });
+        }
+
+        photoCanvas.addEventListener('mousedown', function (e) {
+            if (!isSnapshotActive || measurePoints.length >= 2) return;
+
+            const rect = photoCanvas.getBoundingClientRect();
+            // Important: map visual layout click coordinate to actual canvas internal pixel coordinate
+            const scaleX = photoCanvas.width / rect.width;
+            const scaleY = photoCanvas.height / rect.height;
+
+            let vx = (e.clientX - rect.left) * scaleX;
+            let vy = (e.clientY - rect.top) * scaleY;
+
+            measurePoints.push({ x: vx, y: vy });
+
+            // Draw crosshair indicator
+            ctx.strokeStyle = '#00e5ff';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(vx, vy, 4, 0, 2 * Math.PI);
+            ctx.stroke();
+
+            if (measurePoints.length === 2) {
+                // Draw connecting line
+                ctx.beginPath();
+                ctx.moveTo(measurePoints[0].x, measurePoints[0].y);
+                ctx.lineTo(measurePoints[1].x, measurePoints[1].y);
+                ctx.strokeStyle = '#ff3366';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                fetch(`http://${PI_IP}:8000/api/measure`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        x1: measurePoints[0].x, y1: measurePoints[0].y,
+                        x2: measurePoints[1].x, y2: measurePoints[1].y
+                    })
+                }).then(r => r.json()).then(data => {
+                    if (data.error) { alert(data.error); measurePoints = []; return; }
+
+                    let final_dist = (data.distance_cm * WATER_FACTOR).toFixed(2);
+                    let dateStr = new Date().toLocaleString();
+
+                    // Stamp Data Background
+                    ctx.fillStyle = 'rgba(0,0,0,0.85)';
+                    ctx.fillRect(10, 10, 310, 90);
+                    ctx.strokeStyle = '#00e5ff';
+                    ctx.strokeRect(10, 10, 310, 90);
+
+                    // Map Text Overlays
+                    ctx.fillStyle = '#00e5ff';
+                    ctx.font = 'bold 16px Courier New';
+                    ctx.fillText(`TEAM NEMESIS - MATE 2026`, 20, 30);
+
+                    ctx.fillStyle = '#fff';
+                    ctx.font = '12px Courier New';
+                    ctx.fillText(dateStr, 20, 50);
+
+                    ctx.fillStyle = '#ffcc00';
+                    ctx.fillText(`RAW SENSOR: ${data.distance_cm.toFixed(2)} cm`, 20, 70);
+
+                    ctx.fillStyle = '#00ff66';
+                    ctx.font = 'bold 18px Courier New';
+                    ctx.fillText(`CM FINAL: ${final_dist} cm`, 20, 90);
+
+                    // Draw text near the center of the line
+                    ctx.fillStyle = '#000';
+                    let midX = (measurePoints[0].x + measurePoints[1].x) / 2;
+                    let midY = (measurePoints[0].y + measurePoints[1].y) / 2 - 10;
+                    ctx.fillRect(midX - 10, midY - 15, 100, 20);
+                    ctx.fillStyle = '#fff';
+                    ctx.font = 'bold 14px Courier New';
+                    ctx.fillText(`${final_dist} cm`, midX, midY);
+
+                    document.getElementById('btn-evidence').style.display = 'block';
+                });
+            }
+        });
+
+        function saveEvidence() {
+            let link = document.createElement('a');
+            link.download = `NEMESIS_CoralMeasurement_${Date.now()}.png`;
+            link.href = photoCanvas.toDataURL("image/png");
+            link.click();
+        }
+
+        function generatePointCloud() {
+            let btn = document.getElementById('btn-ply');
+            let originalText = btn.innerText;
+            btn.innerText = "GENERATING 3D MODEL (WAIT)...";
+            btn.style.color = "var(--warning-color)";
+            btn.disabled = true;
+
+            fetch(`http://${PI_IP}:8000/api/export_model`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ water_factor: WATER_FACTOR })
+            }).then(r => r.json()).then(data => {
+                btn.disabled = false;
+                btn.innerText = originalText;
+                btn.style.color = "var(--accent-color)";
+                if (data.error) { alert(data.error); return; }
+
+                alert(`SUCCESS! 3D Model Generated.\nTotal Spatial Points: ${data.points}\nDownloading file: ${data.file}\n(Open in Windows 3D Viewer or MeshLab)`);
+                let link = document.createElement('a');
+                link.href = `http://${PI_IP}:8000/api/download_model/${data.file}`;
+                link.download = data.file;
+                link.click();
+            }).catch(e => {
+                alert("Generation failed. Is the backend offline?");
+                btn.disabled = false;
+                btn.innerText = originalText;
+                btn.style.color = "var(--accent-color)";
+            });
+        }
+
+        let aiEnabled = false;
+        function toggleAI() {
+            let btn = document.getElementById('btn-toggle-ai');
+            aiEnabled = !aiEnabled;
+            fetch(`http://${PI_IP}:8000/api/ai/toggle`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ enabled: aiEnabled })
+            }).then(r => r.json()).then(data => {
+                aiEnabled = data.ai_enabled;
+                if (aiEnabled) {
+                    btn.innerText = "🛑 STOP YOLO INFERENCE";
+                    btn.style.color = "var(--danger-color)";
+                    btn.style.borderColor = "var(--danger-color)";
+                } else {
+                    btn.innerText = "✅ START YOLO INFERENCE";
+                    btn.style.color = "var(--success-color)";
+                    btn.style.borderColor = "var(--success-color)";
+                }
+            }).catch(e => {
+                alert("Failed to toggle AI. Check connection.");
+                aiEnabled = !aiEnabled;
+            });
+        }
+
+        // ==========================================
+        // ICEBERG TRACKING (TASK 2.2)
+        // ==========================================
+        const platforms = [
+            { name: "Hibernia", lat: 46.7504, lon: -48.7819, depth: 78 },
+            { name: "Sea Rose", lat: 46.7895, lon: -48.1417, depth: 107 },
+            { name: "Terra Nova", lat: 46.4000, lon: -48.4000, depth: 91 },
+            { name: "Hebron", lat: 46.5440, lon: -48.4980, depth: 93 }
+        ];
+
+        function calculateIcebergThreats() {
+            document.getElementById('ice-map-ph').style.display = 'none';
+            // Auto-correct to North (+) and West (-) regions regardless of user input
+            let iceLat = Math.abs(parseFloat(document.getElementById('ice-lat').value));
+            let iceLon = -Math.abs(parseFloat(document.getElementById('ice-lon').value));
+
+            const iceHead = parseFloat(document.getElementById('ice-head').value);
+            const iceKeel = parseFloat(document.getElementById('ice-keel').value);
+
+            const rad = iceHead * Math.PI / 180;
+            const dx = Math.sin(rad); // X is East
+            const dy = Math.cos(rad); // Y is North
+
+            const tbody = document.getElementById('threat-tbody');
+            tbody.innerHTML = '';
+
+            const mapData = [];
+
+            platforms.forEach(p => {
+                const midLat = (iceLat + p.lat) / 2 * Math.PI / 180;
+                // NM Conversion
+                const vx = (p.lon - iceLon) * 60 * Math.cos(midLat);
+                const vy = (p.lat - iceLat) * 60;
+
+                const distAlong = vx * dx + vy * dy;
+                const distCross = Math.abs(vx * dy - vy * dx);
+
+                let distToPlatform = 0;
+                if (distAlong < 0) {
+                    distToPlatform = Math.sqrt(vx * vx + vy * vy); // Track moving away
+                } else {
+                    distToPlatform = distCross; // CPA ahead
+                }
+
+                let surfThreat = "GREEN"; let surfColor = "var(--success-color)";
+                let subThreat = "GREEN"; let subColor = "var(--success-color)";
+
+                if (iceKeel >= p.depth * 1.10) {
+                    // Grounds before reaching
+                    surfThreat = "GREEN"; subThreat = "GREEN";
+                } else {
+                    if (distToPlatform > 10) { surfThreat = "GREEN"; }
+                    else if (distToPlatform >= 5 && distToPlatform <= 10) { surfThreat = "YELLOW"; surfColor = "var(--warning-color)"; }
+                    else { surfThreat = "RED"; surfColor = "var(--danger-color)"; }
+
+                    if (distToPlatform <= 25) {
+                        if (iceKeel >= p.depth * 0.90 && iceKeel < p.depth * 1.10) { subThreat = "RED"; subColor = "var(--danger-color)"; }
+                        else if (iceKeel >= p.depth * 0.70 && iceKeel < p.depth * 0.90) { subThreat = "YELLOW"; subColor = "var(--warning-color)"; }
+                    }
+                }
+
+                // Append to UI table
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td style="padding: 10px; border-bottom:1px solid #1a2c42;">${p.name} <br> <span style="font-size:10px; color:#555">Dist: ${distToPlatform.toFixed(2)} NM</span></td>
+                    <td style="padding: 10px; border-bottom:1px solid #1a2c42; color:#000; font-weight:bold; background:${surfColor}">${surfThreat}</td>
+                    <td style="padding: 10px; border-bottom:1px solid #1a2c42; color:#000; font-weight:bold; background:${subColor}">${subThreat}</td>
+                `;
+                tbody.appendChild(tr);
+
+                mapData.push({ name: p.name, x: vx, y: vy });
+            });
+
+            drawIcebergMap(mapData, dx, dy);
+            document.getElementById('btn-export-ice').style.display = 'block';
+        }
+
+        function saveIcebergEvidence() {
+            const canvas = document.getElementById('ice-canvas');
+            let link = document.createElement('a');
+            link.download = `NEMESIS_IcebergTrack_${Date.now()}.png`;
+            link.href = canvas.toDataURL("image/png");
+            link.click();
+        }
+
+        function drawIcebergMap(mapData, dx, dy) {
+            const canvas = document.getElementById('ice-canvas');
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            const ctx = canvas.getContext('2d');
+
+            const w = canvas.width;
+            const h = canvas.height;
+
+            let minX = 0, maxX = 0, minY = 0, maxY = 0;
+            mapData.forEach(p => {
+                if (p.x < minX) minX = p.x;
+                if (p.x > maxX) maxX = p.x;
+                if (p.y < minY) minY = p.y;
+                if (p.y > maxY) maxY = p.y;
+            });
+            minX -= 20; maxX += 20; minY -= 20; maxY += 20;
+
+            const scaleX = w / (maxX - minX);
+            const scaleY = h / (maxY - minY);
+            // Lock aspect ratio so X and Y visually match NM distances equally
+            const scale = Math.min(scaleX, scaleY) * 0.9;
+
+            const originX = w / 2 - ((maxX + minX) / 2) * scale;
+            const originY = h / 2 + ((maxY + minY) / 2) * scale; // Invert Y
+
+            function toScreen(nx, ny) {
+                return { sx: originX + nx * scale, sy: originY - ny * scale };
+            }
+
+            // Draw Background Grid
+            ctx.strokeStyle = '#1a2c42'; ctx.lineWidth = 1;
+            for (let i = Math.floor(minX / 10) * 10; i < maxX; i += 10) {
+                let p1 = toScreen(i, minY); let p2 = toScreen(i, maxY);
+                ctx.beginPath(); ctx.moveTo(p1.sx, p1.sy); ctx.lineTo(p2.sx, p2.sy); ctx.stroke();
+            }
+            for (let i = Math.floor(minY / 10) * 10; i < maxY; i += 10) {
+                let p1 = toScreen(minX, i); let p2 = toScreen(maxX, i);
+                ctx.beginPath(); ctx.moveTo(p1.sx, p1.sy); ctx.lineTo(p2.sx, p2.sy); ctx.stroke();
+            }
+
+            // Draw Iceberg Path (Ray)
+            const iPathStart = toScreen(-dx * 5, -dy * 5); // tiny bit behind
+            const iPathEnd = toScreen(dx * 100, dy * 100);
+            ctx.strokeStyle = '#00e5ff';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([8, 8]);
+            ctx.beginPath();
+            ctx.moveTo(iPathStart.sx, iPathStart.sy);
+            ctx.lineTo(iPathEnd.sx, iPathEnd.sy);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Draw Platforms
+            mapData.forEach(p => {
+                const sP = toScreen(p.x, p.y);
+                ctx.fillStyle = '#ffcc00';
+                ctx.beginPath();
+                ctx.arc(sP.sx, sP.sy, 6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#fff'; ctx.font = "14px Courier New";
+                ctx.fillText(p.name, sP.sx + 10, sP.sy + 5);
+            });
+
+            // Draw Origin (Iceberg position)
+            const oScr = toScreen(0, 0);
+            ctx.fillStyle = '#fff';
+            ctx.beginPath(); ctx.arc(oScr.sx, oScr.sy, 8, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'var(--danger-color)'; ctx.font = "bold 16px Courier New";
+            ctx.fillText("ICEBERG", oScr.sx + 15, oScr.sy - 15);
+
+            // Stamp Telemetry Info onto Map
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+            ctx.fillRect(10, 10, 280, 80);
+            ctx.strokeStyle = '#00e5ff';
+            ctx.strokeRect(10, 10, 280, 80);
+
+            ctx.fillStyle = '#00e5ff';
+            ctx.font = 'bold 14px Courier New';
+            ctx.fillText(`MATE 2026 ICEBERG TELEMETRY`, 20, 30);
+            ctx.fillStyle = '#fff';
+            const iceLat = document.getElementById('ice-lat').value;
+            const iceLon = document.getElementById('ice-lon').value;
+            const iceHead = document.getElementById('ice-head').value;
+            const iceKeel = document.getElementById('ice-keel').value;
+            ctx.fillText(`LAT:${iceLat}  LON:${iceLon}`, 20, 55);
+            ctx.fillText(`HDG:${iceHead}°     KEEL:${iceKeel}m`, 20, 75);
+        }
+        // ==========================================
+        // HOLYROOD OBSERVATORY (TASK 2.5)
+        // ==========================================
+        const ednaSpecies = [
+            "Snow crab (Chionecetes opilio)",
+            "Acadian hermit crab (Pagarus acadianus)",
+            "Western Atlantic Hairy Hermit Crab (Pagarus arcuatus)",
+            "European Green Crab (Carcinus maenas)",
+            "Rock Crab (Cancer pagurus)",
+            "Jonah Crab (Cancer borealis)",
+            "Spiny Sunstar (Crossaster papposus)",
+            "Sea Urchin (Stronglyocentrotus droebachiensis)",
+            "Boreal Sea Star (Boreal asterias)",
+            "Daisy brittle star (Ophiopholis aculeata)"
+        ];
+
+        function initEdnaTable() {
+            const tbody = document.getElementById('edna-tbody');
+            if (!tbody) return;
+            ednaSpecies.forEach((sp, idx) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td style="padding: 12px; border-bottom:1px solid #1a2c42;">${sp}</td>
+                    <td style="padding: 12px; border-bottom:1px solid #1a2c42; text-align:center;">
+                        <input type="number" id="edna-${idx}" value="0" min="0" step="1" class="settings-input" oninput="calculateEdna()" style="width:80px; text-align:center; font-size:16px; padding:5px;">
+                    </td>
+                    <td style="padding: 12px; border-bottom:1px solid #1a2c42; font-weight:bold; color:var(--success-color); font-size:18px; text-align:right;" id="edna-pct-${idx}">0.00 %</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function calculateEdna() {
+            let total = 0;
+            const values = [];
+            for (let i = 0; i < ednaSpecies.length; i++) {
+                let v = parseInt(document.getElementById(`edna-${i}`).value) || 0;
+                values.push(v);
+                total += v;
+            }
+
+            document.getElementById('edna-total').innerText = total;
+
+            for (let i = 0; i < ednaSpecies.length; i++) {
+                let pct = (total === 0) ? 0 : (values[i] / total) * 100;
+                document.getElementById(`edna-pct-${i}`).innerText = `${pct.toFixed(2)} %`;
+            }
+        }
+
+        setTimeout(initEdnaTable, 100);
+
+        function addBioRotation(num) {
+            const status = document.getElementById('bio-status');
+            if (num === 0) {
+                status.innerText = "AWAITING OPERATIONS: ROTATE TEE";
+                status.style.color = "var(--text-main)";
+                status.style.borderColor = "#555";
+                return;
+            }
+            if (num === 3) {
+                let col = document.getElementById('bio-color').value;
+                status.innerText = `✅ COMPLETED! SHOW JUDGE: ${col} 3X`;
+                status.style.color = "var(--success-color)";
+                status.style.borderColor = "var(--success-color)";
+            } else {
+                status.innerText = `ROTATION ${num}/3 COMPLETE ...`;
+                status.style.color = "var(--accent-color)";
+                status.style.borderColor = "var(--accent-color)";
+            }
+        }
+    </script>
+</body>
+
+</html>
