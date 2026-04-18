@@ -1,93 +1,122 @@
-# NEMESIS ROV - Deployment Guide
-### Unified Low-Latency LAN Architecture
+# 🚀 دليل التشغيل الشامل لغواصة NEMESIS (من التسطيب للتجربة)
 
-This guide covers setting up the new unified architecture on the Raspberry Pi and connecting it with your Laptop. It transforms the system from manually executed scripts to an automated, background-service workflow.
-
-يغطي هذا الدليل إعداد البنية الموحدة الجديدة على جهاز الـ Raspberry Pi وربطه بالحاسوب المحمول (Laptop). يعمل هذا التحديث على تحويل نظامك من إخراج يدوي للأكواد إلى نظام خدمة تعمل في الخلفية تلقائياً.
+هذا الدليل يغطي كل خطوة، وكل أمر (Command) تحتاجه من الصفر حتى لحظة تشغيل الداشبورد في حمام السباحة لبدء القيادة.
 
 ---
 
-## 1. Prerequisites / المتطلبات الأساسية
-
-Connect to your Raspberry Pi via SSH. Install the required Python packages globally or in a virtual environment.
-قم بالاتصال بالـ Raspberry Pi عبر SSH، ثم قم بتثبيت حزم بايثون المطلوبة:
-
+## صفر. تنظيف النظام القديم (Clean Slate)
+إذا كان الـ Raspberry Pi الخاص بك يحتوي على برامج سابقة للغواصة أو إقلاع تلقائي لملفات قديمة (مثل كود البايثون القديم)، يجب إزالتها أولاً لمنع التعارض والمشاكل:
+1. قم بالبحث عن أي خدمة (Service) قديمة وتجريدها من التشغيل التلقائي. (قم بتغيير `old_rov.service` باسم التطبيق القديم إن وجد):
 ```bash
-sudo apt update
-sudo apt install python3-pip
-pip3 install fastapi uvicorn websockets pyserial
+sudo systemctl stop old_rov.service
+sudo systemctl disable old_rov.service
+sudo rm /etc/systemd/system/old_rov.service
+sudo systemctl daemon-reload
 ```
-*(Note: If PIP restricts global installation on newer Pi OS versions, you can append `--break-system-packages` to the pip command, or create a virtual environment).*
+2. احذف أي برامج أو مجلدات قديمة كانت متعلقة بالغواصة لتنظيف مساحة الـ Raspberry Pi وتجنب التداخل الكودي مستقبلاً.
 
-## 2. Setting a Static IP on Raspberry Pi / إعداد IP ثابت
+---
 
-Your laptop and Raspberry Pi must be connected directly via an Ethernet cable. We need to assign a static IP to the Pi so the `index.html` frontend always knows where to connect (`ws://192.168.1.100:8000/ws/control`).
+## المرحلة الأولى: حرق الكود على الـ ESP32
+هذه الخطوة تتم مرة واحدة فقط لتهيئة متحكم المواتير.
+1. قم بتوصيل الـ **ESP32** بجهاز اللابتوب.
+2. افتح ملف `esp32_firmware.ino` باستخدام برنامج **Arduino IDE**.
+3. تأكد من تحميل لوحات ESP32 (من Boards Manager).
+4. اضغط على **Upload**.
+5. *نصيحة:* تأكد أن توصيلات الـ PWM للمواتير متطابقة مع الأرقام المبينة في الكود. الآن افصل الـ ESP32 وقم بتوصيله بمدخل USB داخل الـ Raspberry Pi ليصبح جاهزاً لتلقي الأوامر.
 
-يجب أن يكون اللابتوب والـ Raspberry Pi متصلين مباشرة بكابل شبكة (Ethernet). سنقوم بتحديد عنوان IP ثابت للـ Pi حتى تتمكن واجهة الويب من العثور عليه بشكل دائم.
+---
 
-1. Edit the DHCP configuration file (assuming standard Raspberry Pi OS):
-   قم بتعديل ملف إعدادات الشبكة:
-   ```bash
-   sudo nano /etc/dhcpcd.conf
-   ```
-2. Add the following lines to the very bottom:
-   أضف السطور التالية في الأسفل تماماً:
-   ```text
-   interface eth0
-   static ip_address=192.168.1.100/24
-   ```
-3. Save the file (`Ctrl+O`, `Enter`, `Ctrl+X`) and reboot the Pi:
-   احفظ الملف وأعد تشغيل الـ Pi:
-   ```bash
-   sudo reboot
-   ```
+## المرحلة الثانية: إعداد الـ Raspberry Pi (العقل المدبر)
+قم بتشغيل الـ Raspberry Pi وتوصيله بالإنترنت لأول مرة (من أجل تنزيل المكتبات)، ثم افتح واجهة الأوامر (Terminal) ونفذ الآتي بالترتيب:
 
-*⚠️ Laptop Setup: On your Windows/Linux laptop, you must also set a static IP for your Ethernet adapter in the exact same subnet (e.g., `192.168.1.101`).*
-*⚠️ إعداد اللابتوب: ستحتاج أيضاً إلى ضبط IP ثابت لمنفذ الإيثرنت في اللابتوب ضمن نفس النطاق ليتمكن من الاتصال (مثلاً 192.168.1.101).*
+### 1- تحديث النظام وتسطيب أدوات الكاميرات (V4L2)
+```bash
+sudo apt update && sudo apt upgrade -y
+sudo apt install -y v4l-utils cmake libjpeg8-dev gcc g++
+```
 
-## 3. Running the Server as a Background Service / تشغيل السيرفر كخدمة
+### 2- تسطيب برنامج MJPG-Streamer (لبث الكاميرات بدون تأخير)
+```bash
+cd ~
+git clone https://github.com/jacksonliam/mjpg-streamer.git
+cd mjpg-streamer/mjpg-streamer-experimental
+make
+sudo make install
+```
 
-Make sure the newly created `unified_server.py` is located in `/home/pi/NEMESIS/`. This ensures the systemd service can locate it.
+### 3- تسطيب مكتبات بايثون المطلوبة
+```bash
+sudo apt install python3-pip
+pip3 install fastapi uvicorn pyserial
+```
 
-تأكد أن ملف السيرفر الموحد الجديد `unified_server.py` موجود في مسار مساحة العمل مثل `/home/pi/NEMESIS/`.
+### 4- نقل الملفات وبدء التشغيل
+قم بنسخ المجلد `Backend` كاملاً (الذي يحتوي على `unified_server.py` و `config.json`) وضعه في الـ Pi (مثلاً في مجلد `/home/pi/NemesisBackend`).
+```bash
+cd /home/pi/NemesisBackend
+# لتشغيل السيرفر ورؤية السجلات أمامك (Manual Start)
+python3 unified_server.py
+```
+> [!NOTE]
+> بمجرد تشغيل الأمر السابق، سيبدأ السيرفر في التعرف على الـ ESP32 تلقائياً، وكذلك سيقوم بتمشيط منافذ الـ USB، والعثور على الكاميرات من `video0` والبدء في بثها على بورتات `8080`, `8081`, الخ..
 
-1. Copy the provided `rov.service` to the systemd directory:
-   قم بنسخ ملف الخدمة إلى مجلد النظام:
-   ```bash
-   sudo cp rov.service /etc/systemd/system/
-   ```
-2. Reload systemd, and enable the service so it starts inherently upon every OS boot:
-   أعد تحميل النظام وقم بتفعيل الخدمة لتعمل تلقائياً عند التشغيل:
-   ```bash
-   sudo systemctl daemon-reload
-   sudo systemctl enable rov.service
-   ```
-3. Start the service physically right now:
-   شغل الخدمة الآن:
-   ```bash
-   sudo systemctl start rov.service
-   ```
-4. Verify the server is running correctly and that it successfully found the ESP32 on `/dev/ttyUSB0`:
-   تأكد أنها تعمل وتفقد أي أخطاء متعلقة بمنفذ الـ Serial:
-   ```bash
-   sudo systemctl status rov.service
-   ```
+---
 
-## 4. How to Run & Test from Laptop / كيفية التشغيل والاختبار من اللابتوب
+## المرحلة الثالثة: إعداد التشغيل التلقائي وقت السباق (Auto-Run)
+لكي لا تحتاج للدخول إلى الشاشة السوداء في كل مرة ترمي فيها الغواصة في المياه، سنجعل السكربت يشتغل فور توصيل البطارية.
 
-Now that the backend is permanently orchestrated onto the Pi, all control operates directly via the browser frontend.
+1. افتح ملف الـ Service الجديد:
+```bash
+sudo nano /etc/systemd/system/nemesis.service
+```
+2. الصق فيه هذا الكود بالكامل:
+```ini
+[Unit]
+Description=NEMESIS ROV Backend Server
+After=network-online.target
+Wants=network-online.target
 
-بما أن النظام الخلفي يعمل الآن بشكل كامل وتلقائي على الـ Pi، فإن النظام كله يدار عن طريق المتصفح فقط وبدون الحاجة لفتح الأكواد (Terminal).
+[Service]
+ExecStartPre=/bin/sleep 15
+ExecStart=/usr/bin/python3 /home/pi/NemesisBackend/unified_server.py
+WorkingDirectory=/home/pi/NemesisBackend
+StandardOutput=inherit
+StandardError=inherit
+Restart=always
+RestartSec=5
+User=pi
 
-1. Ensure the ESP32 is plugged into the Raspberry Pi's USB port.
-   تأكد من توصيل الـ ESP32 بـ Pi عبر الـ USB.
-2. Ensure your PS5 controller is connected to your Laptop (via Bluetooth or USB wire).
-   تأكد من توصيل الجوي ستيك باللابتوب بشكل صحيح.
-3. Open the newly updated `index.html` file in a modern browser (Google Chrome, Edge, or Firefox). Ensure you've modified the `PI_IP` variable inside the script tag if your Pi IP is anything other than `192.168.1.100`.
-   افتح ملف الواجهة من المتصفح (ولا تنس تغيير عنوان الـ IP في كود الـ HTML إذا كان مختلفاً عن 192.168.1.100).
-4. Physically press any button on the PS5 controller—the PAD status tag will change to **GREEN (CONNECTED)**.
-   اضغط أي زر، سيتحول لون حالة يد التحكم إلى الأخضر.
-5. If the Laptop and Pi are connected correctly via Ethernet, the WS status indicator will be **GREEN (ONLINE)**, and the precise Pi CPU temperature will stream back consistently.
-   إذا كان الاتصال السلكي ناجحاً، ستُقرأ حرارة معالج الـ Pi فوراً وتتحول حالة الاتصال للسيرفر للون الأخضر.
-6. Press the **Circle Button** (PS5 standard button 1) on your controller to "Arm" the ROV. Use the joysticks to move and watch the DOM telemetry bars reflect the axes dynamically.
-   اضغط دائرة للتشغيل، واستخدم عصا التحكم للحركة ولاحظ تغير الشاشة ومعدل السرعة أمام عينيك استجابةً للمطابقة الفورية في الإشارة.
+[Install]
+WantedBy=multi-user.target
+```
+3. احفظ الملف (بواسطة `Ctrl+O` ثم `Enter` ثم `Ctrl+X`).
+4. قم بتفعيل الخدمة لتبدأ مع الإقلاع:
+```bash
+sudo systemctl enable nemesis.service
+sudo systemctl start nemesis.service
+```
+
+---
+
+## المرحلة الرابعة: ربط لابتوب الكنترول بالشبكة (الداشبورد)
+هذه هي مرحلة الاستعداد للاختبار الميداني:
+1. قم بربط اللابتوب الخارجي (Surface Driver) بالـ Raspberry Pi بواسطة **كابل شبكة مباشر (Ethernet)**. **يُمنع استخدام الـ Wi-Fi لتشغيل الـ GUI أو الكاميرات** لتجنب التقطيع (احتفظ باتصال الـ Wi-Fi لحالات الطوارئ، وتعديل الأكواد الجانبية بطريقة `SSH` فقط).
+2. تأكد أن الـ IP الخاص بالـ Raspberry Pi هو المكتوب في ملف الكود (بشكل افتراضي قمنا بصياغته إلى `192.168.100.91`، يمكنك تغييره كما تشاء من الواجهة أو من كود HTML).
+3. اوصل الـ **Gamepad** باللابتوب السطحي عن طريق الـ Bluetooth أو الكابل.
+4. افتح الملف `index.html` (الموجود في فولدر `Frontend`) في متصفح براوزر جديد كأنك تفتح ملفاً عادياً.
+
+---
+
+## المرحلة الخامسة: التجربة (TESTING) الحية 🎮
+عند فتح شاشة الداشبورد وظهور واجهة **Pre-Flight Diagnostics**:
+1. **الخطوة أ:** انظر إلى `WebSocket Link` في الشاشة. يجب أن يقرأ `CONNECTED`.
+2. **الخطوة ب:** انظر إلى `Serial Status` للـ ESP32 ينبغي أن يقرأ `ONLINE`.
+3. **الخطوة ج:** حرّك عصا الأنالوج بالذراع، وينبغي أن تقرأ الشاشة `PAD CONNECTED`.
+4. اضغط على الزر الأحمر العريض بالأسفل **(AUTHORIZE LAUNCH)**.
+
+الآن أنت مستعد تماماً!
+- **الكاميرات:** تأكد من ظهورها في جزء ה-Grid السُفلي أو اضغط على شريط `TASK CONFIGURATION`.
+- **المحركات:** اضغط على رز `R1` لترفع السرعة للـ `100%` واستخدم الأسهم والأنالوج لتحريك المواتير والتأكد من الاتجاهات الصحيحة (إن كان هناك اتجاه معكوس، افتح تبويب `SETTINGS` في الداشبورد، واستخدم صناديق الحذف Inversions لإصلاحه في نفس الثانية بدون برمجة).
+
+بالتوفيق، الغواصة الآن في تحكمك بالكامل! 🚢

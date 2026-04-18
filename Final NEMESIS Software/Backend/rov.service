@@ -5,8 +5,8 @@ After=network.target
 [Service]
 Type=simple
 User=pi
-WorkingDirectory=/home/pi/NEMESIS
-# Adjust the python executable path if utilizing a venv
+WorkingDirectory=/home/pi/Backend
+ExecStartPre=/bin/sleep 15
 ExecStart=/usr/bin/python3 unified_server.py
 Restart=on-failure
 RestartSec=5

@@ -696,6 +696,12 @@
                 <div class="indicator-item">
                     <div id="gp-dot" class="dot dot-yellow"></div><span id="gp-status">PAD: D/C</span>
                 </div>
+                <div class="indicator-item">
+                    <span style="color:#00ffcc; font-size:12px; margin-right:4px;">TEMP:</span><span id="sys-temp" style="font-family: var(--font-mono); font-size:14px; font-weight:bold;">0.0°C</span>
+                </div>
+                <div class="indicator-item">
+                    <span style="color:#00ffcc; font-size:12px; margin-right:4px;">RAM:</span><span id="sys-ram" style="font-family: var(--font-mono); font-size:14px; font-weight:bold;">0.0%</span>
+                </div>
             </div>
             <button class="btn-theme btn-diagnostic" onclick="openDiag()">PRE-FLIGHT CHECK</button>
         </div>
@@ -703,10 +709,11 @@
 
     <div class="tabs">
         <button class="tab-btn active" onclick="switchTab('dashboard')">DASHBOARD</button>
-        <button class="tab-btn" onclick="switchTab('task1')">PHOTOGRAMMETRY (TASK 1)</button>
+        <button class="tab-btn" onclick="switchTab('task1')">GRID VIEW (MULTICAM)</button>
         <button class="tab-btn" onclick="switchTab('task2')">SPECIES AI (TASK 2)</button>
         <button class="tab-btn" onclick="switchTab('task2_2')">ICEBERG (TASK 2.2)</button>
         <button class="tab-btn" onclick="switchTab('task2_5')">OBSERVATORY (TASK 2.5)</button>
+        <button class="tab-btn" onclick="switchTab('system')">PI SYSTEM & LOGS</button>
         <button class="tab-btn" onclick="switchTab('settings')" style="margin-left: auto;">⚙️ SETTINGS &
             CALIBRATION</button>
     </div>
@@ -766,12 +773,12 @@
                         <div>WAITING FOR STREAM...</div>
                     </div>
                     <img id="focus-stream" class="focus-video" src="" style="display: none;">
-                    <div class="focus-overlay" id="focus-overlay-text">CAM 1 - INTEL REALSENSE D435i</div>
+                    <div class="focus-overlay" id="focus-overlay-text">CAM 1 - MAIN NAV CAM</div>
                     <div class="focus-overlay-right">
                         <span id="ai-count-badge"
                             style="display:none; color:var(--success-color); font-weight:bold; font-size:16px;">CRABS:
                             0</span>
-                        <span style="color:var(--text-main);">DEPTH 3D</span>
+                        <span style="color:var(--text-main);">HD STREAM</span>
                     </div>
                 </div>
 
@@ -803,7 +810,7 @@
                 <div style="display: flex; gap: 5px;">
                     <div id="sol1-indicator" class="sol-btn" style="flex:2;">BUBBLE: LOCKED</div>
                     <div id="sol2-indicator" class="sol-btn" style="flex:2;">GRIPPER: OPEN</div>
-                    <div id="pid-indicator" class="sol-btn" style="flex:1;">PID HEADING (START)</div>
+                    <div id="pid-indicator" class="sol-btn" style="flex:1; cursor: pointer;" onclick="togglePIDGUI()">PID HEADING (TOGGLE)</div>
                 </div>
 
                 <div>
@@ -839,34 +846,27 @@
         </div>
     </div>
 
-    <!-- TASK 1 TAB: PHOTOGRAMMETRY -->
+    <!-- TASK 1 TAB: GRID VIEW -->
     <div id="tab-task1" class="tab-content" style="position:relative; flex-grow:1;">
         <div class="panel" style="flex-grow: 1; display:flex; flex-direction:column;">
-            <div class="panel-header">PHOTOGRAMMETRY MEASUREMENT LAB</div>
+            <div class="panel-header">MULTI-CAMERA GRID VIEW & BANDWIDTH CONTROL</div>
 
             <div style="display:flex; gap: 10px; margin-bottom:15px; align-items:center;">
-                <button class="btn-theme" onclick="takeSnapshot()" id="btn-snapshot">1. SNAPSHOT & FREEZE</button>
-                <div style="color:var(--text-muted); font-size:12px; font-family:var(--font-mono);">Click 2 points on
-                    image to measure.</div>
-
-                <button class="btn-theme" onclick="saveEvidence()" id="btn-evidence"
-                    style="display:none; color:var(--success-color); border-color:var(--success-color); margin-left:auto;">2.
-                    SAVE 2D EVIDENCE</button>
-                <button class="btn-theme" onclick="clearCanvas()">CLEAR</button>
-                <button class="btn-theme" onclick="generatePointCloud()" id="btn-ply"
-                    style="background: rgba(0,229,255,0.15); border-color: var(--accent-color); color: var(--accent-color);">3.
-                    AUTO GENERATE 3D PLY</button>
-                <button class="btn-theme" onclick="recordTransect()" id="btn-record"
-                    style="background: rgba(255,51,102,0.15); border-color: var(--danger-color); color: var(--danger-color); margin-left: auto;">🔴
-                    AUTO-RECORD TRANSECT (30s)</button>
+                <label style="color:var(--text-muted); font-size:14px; font-family:var(--font-mono);">LAYOUT:</label>
+                <select id="grid-layout-select" class="settings-input" style="width:250px; font-size:14px;">
+                    <option value="1">1 Camera (Max)</option>
+                    <option value="2">2 Cameras (Split)</option>
+                    <option value="3">3 Cameras (2 Top, 1 Bottom)</option>
+                    <option value="4">4 Cameras (2x2)</option>
+                    <option value="6">6 Cameras (3x2)</option>
+                </select>
+                <button class="btn-theme" onclick="applyGrid()" style="margin-left: 10px; border-color:var(--success-color); color:var(--success-color);">APPLY LAYOUT</button>
+                <button class="btn-theme" onclick="toggleGridFullscreen()" style="margin-left: 10px; border-color:var(--accent-color); color:var(--accent-color);">⛶ FULLSCREEN GRID</button>
+                <div style="color:var(--text-muted); font-size:11px; margin-left:auto;">* Double-click any camera to fullscreen it</div>
             </div>
 
-            <div id="canvas-wrapper"
-                style="flex-grow:1; background:#000; border: 1px solid var(--border-color); border-radius:4px; overflow:hidden; display:flex; justify-content:center; align-items:center; position:relative;">
-                <div id="canvas-placeholder" style="color:var(--text-muted); font-family:var(--font-mono);">AWAITING
-                    REAL-SENSE FRAME...</div>
-                <canvas id="photo-canvas"
-                    style="position:absolute; cursor:crosshair; max-width:100%; max-height:100%; object-fit:contain;"></canvas>
+            <div id="grid-container" style="flex-grow:1; display:grid; gap:10px; border: 1px solid var(--border-color); border-radius:4px; overflow:hidden; padding:10px; background:#000;">
+                <!-- Dynamically generated by JS -->
             </div>
         </div>
     </div>
@@ -1084,6 +1084,40 @@
         <div class="panel" style="flex-grow: 1; overflow-y: auto; max-width: 800px; margin: 0 auto; width: 100%;">
             <div class="panel-header">SYSTEM CONFIGURATION & CALIBRATION</div>
 
+            <!-- Global Config DB form -->
+            <div class="settings-group" style="background: rgba(0, 229, 255, 0.05); border: 1px solid var(--accent-color);">
+                <label class="settings-label" style="color: var(--accent-color);">[ LOCAL DATABASE ] GLOBAL HARDWARE & NETWORK CONFIG</label>
+                <div style="color:var(--text-muted); font-size:11px; margin-bottom:10px;">Values map to <code>config.json</code> in the backend</div>
+                
+                <div style="display:flex; justify-content:space-between; gap:20px;">
+                    <!-- MOTOR PINS -->
+                    <div style="flex:1;">
+                        <label style="color:var(--text-muted); font-size:12px; margin-bottom:5px; display:block; font-weight:bold;">ESP32 MOTOR PINS</label>
+                        <div style="display:grid; grid-template-columns:1fr 1fr; gap:5px; font-size:12px; font-family:var(--font-mono);">
+                            <div>FL <input type="number" id="cfg-m-fl" class="settings-input" style="width:50px; padding:2px;"></div>
+                            <div>FR <input type="number" id="cfg-m-fr" class="settings-input" style="width:50px; padding:2px;"></div>
+                            <div>RL <input type="number" id="cfg-m-rl" class="settings-input" style="width:50px; padding:2px;"></div>
+                            <div>RR <input type="number" id="cfg-m-rr" class="settings-input" style="width:50px; padding:2px;"></div>
+                            <div>VL <input type="number" id="cfg-m-vl" class="settings-input" style="width:50px; padding:2px;"></div>
+                            <div>VR <input type="number" id="cfg-m-vr" class="settings-input" style="width:50px; padding:2px;"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- NETWORK -->
+                    <div style="flex:1;">
+                        <label style="color:var(--text-muted); font-size:12px; margin-bottom:5px; display:block; font-weight:bold;">NETWORK SETTINGS</label>
+                        <div style="display:flex; flex-direction:column; gap:5px; font-size:12px; font-family:var(--font-mono);">
+                            <div style="display:flex; justify-content:space-between; align-items:center;">IP Addr: <input type="text" id="cfg-net-ip" class="settings-input" style="width:110px; padding:2px;"></div>
+                            <div style="display:flex; justify-content:space-between; align-items:center;">UDP Port: <input type="number" id="cfg-net-port" class="settings-input" style="width:110px; padding:2px;"></div>
+                            <div style="display:flex; justify-content:space-between; align-items:center;">Serial: <input type="text" id="cfg-ser-port" class="settings-input" style="width:110px; padding:2px;"></div>
+                            <div style="display:flex; justify-content:space-between; align-items:center;">Baud: <input type="number" id="cfg-ser-baud" class="settings-input" style="width:110px; padding:2px;"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <button class="btn-theme" style="margin-top:10px; width:100%; border-color:var(--success-color); color:var(--success-color);" onclick="saveGlobalConfig()">💾 WRITE TO LOCAL DATABASE</button>
+            </div>
+
             <div class="settings-group">
                 <label class="settings-label">CAMERA RENAMING (DYNAMIC ALIASES)</label>
                 <div style="display: flex; flex-direction:column; gap:5px;">
@@ -1170,16 +1204,15 @@
                     <div style="flex:1; display:flex; flex-direction:column; gap:10px; justify-content:center;">
                         <div class="bind-row">
                             <span class="bind-label">BUBBLE CURTAIN</span>
-                            <button class="bind-btn" id="btn-bind-sol1" onclick="listenBind('sol1')">BTN 12</button>
+                            <button class="bind-btn" id="btn-bind-sol1" onclick="listenBind('sol1')">BTN 3</button>
                         </div>
                         <div class="bind-row">
                             <span class="bind-label">CROSSHAIR</span>
                             <button class="bind-btn" id="btn-bind-cross" onclick="listenBind('cross')">BTN 8</button>
                         </div>
                         <div class="bind-row">
-                            <span class="bind-label">CAM PREV (L1)</span>
-                            <button class="bind-btn" id="btn-bind-camprev" onclick="listenBind('camprev')">BTN
-                                4</button>
+                            <span class="bind-label">CAM PREV</span>
+                            <button class="bind-btn" id="btn-bind-camprev" onclick="listenBind('camprev')">BTN 6</button>
                         </div>
                     </div>
 
@@ -1204,22 +1237,19 @@
                     <div style="flex:1; display:flex; flex-direction:column; gap:10px; justify-content:center;">
                         <div class="bind-row">
                             <span class="bind-label">MAIN GRIPPER</span>
-                            <button class="bind-btn" id="btn-bind-sol2" onclick="listenBind('sol2')">BTN 15</button>
+                            <button class="bind-btn" id="btn-bind-sol2" onclick="listenBind('sol2')">BTN 1</button>
                         </div>
                         <div class="bind-row">
                             <span class="bind-label">SECONDARY GRIPPER</span>
-                            <button class="bind-btn" id="btn-bind-secgripper" onclick="listenBind('secgripper')">BTN
-                                14</button>
+                            <button class="bind-btn" id="btn-bind-secgripper" onclick="listenBind('secgripper')">BTN 14</button>
                         </div>
                         <div class="bind-row">
-                            <span class="bind-label">PRECISION</span>
-                            <button class="bind-btn" id="btn-bind-precision" onclick="listenBind('precision')">BTN
-                                6</button>
+                            <span class="bind-label">SPEED MAP</span>
+                            <button class="bind-btn" id="btn-bind-speedToggle" onclick="listenBind('speedToggle')">BTN 5</button>
                         </div>
                         <div class="bind-row">
-                            <span class="bind-label">CAM NEXT (R1)</span>
-                            <button class="bind-btn" id="btn-bind-camnext" onclick="listenBind('camnext')">BTN
-                                5</button>
+                            <span class="bind-label">CAM NEXT</span>
+                            <button class="bind-btn" id="btn-bind-camnext" onclick="listenBind('camnext')">BTN 7</button>
                         </div>
                     </div>
                 </div>
@@ -1228,6 +1258,39 @@
             <button class="btn-theme"
                 style="margin-top: 20px; background: rgba(255, 51, 102, 0.2); border-color: var(--danger-color); color: var(--danger-color)"
                 onclick="restartSystem()">RESTART SECURE CORE</button>
+        </div>
+    </div>
+
+    <!-- PI SYSTEM & LOGS TAB -->
+    <div id="tab-system" class="tab-content">
+        <div class="main-grid">
+            <!-- Left Column: Terminal -->
+            <div class="panel" style="display: flex; flex-direction: column; overflow: hidden;">
+                <div class="panel-header"><span>SERVER DAEMON LOGS</span></div>
+                <div style="background: #050810; flex: 1; border: 1px solid rgba(0, 255, 204, 0.1); border-radius: 8px; margin-top: 15px; position: relative;">
+                    <pre id="sys-logs-console" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; overflow-y: auto; padding: 15px; margin: 0; font-family: var(--font-mono); color: #00ffcc; font-size: 13px; white-space: pre-wrap; line-height: 1.5;"></pre>
+                </div>
+            </div>
+            
+            <!-- Right Column: Sidebar Actions -->
+            <div class="panel telemetry-panel" style="display: flex; flex-direction: column; gap: 15px;">
+                <div class="panel-header"><span>SYSTEM ACTIONS & MAINTENANCE</span></div>
+                
+                <div style="margin-top: 15px; display: flex; flex-direction: column; gap: 10px;">
+                    <button class="btn-theme" style="width: 100%; border-color: var(--warning-color); color: var(--warning-color);" onclick="fetchLogs()">🔄 REFRESH LIVE LOGS</button>
+                    <div style="color: rgba(255, 255, 255, 0.4); font-size: 11px; text-align: center; margin-bottom: 10px;">Fetches the latest ~100 lines from the backend daemon.</div>
+                    
+                    <hr style="border: none; border-top: 1px dashed rgba(255, 255, 255, 0.1); margin: 5px 0;">
+                    
+                    <button class="btn-theme" style="width: 100%; border-color: var(--accent-color); color: var(--accent-color);" onclick="restartSystem()">⚡ RESTART SERVER (SOFT)</button>
+                    <div style="color: rgba(255, 255, 255, 0.4); font-size: 11px; text-align: center; margin-bottom: 10px;">Quickly restarts the Python control flow. Resolves software hangs.</div>
+                    
+                    <hr style="border: none; border-top: 1px dashed rgba(255, 255, 255, 0.1); margin: 5px 0;">
+                    
+                    <button class="btn-theme" style="width: 100%; border-color: var(--danger-color); color: var(--danger-color); background: rgba(255, 0, 85, 0.05);" onclick="rebootPi()">🛑 REBOOT RASPBERRY PI</button>
+                    <div style="color: rgba(255, 255, 255, 0.4); font-size: 11px; text-align: center;">Performs a hard system-level reboot. Drops physical sensors and cameras. ETA: 30s.</div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -1271,7 +1334,7 @@
         const WS_URL = `ws://${PI_IP}:8000/ws/control`;
 
         // Define settings
-        let camNames = ["CAM 1 (3D)", "CAM 2", "CAM 3", "CAM 4", "CAM 5", "CAM 6"];
+        let camNames = ["CAM 1", "CAM 2", "CAM 3", "CAM 4", "CAM 5", "CAM 6"];
         let DEADZONE = 0.15;
         let INV_SURGE = 1, INV_SWAY = 1, INV_HEAVE = 1, INV_YAW = 1;
         let WATER_FACTOR = 1.33;
@@ -1280,17 +1343,24 @@
         let pidActive = 0;
         let lastMenuToggle = 0;
 
-        let gpBinds = { sol1: 12, sol2: 15, secgripper: 14, cross: 8, camprev: 4, camnext: 5, precision: 6 };
+        let gpBinds = { sol1: 3, sol2: 1, secgripper: 14, cross: 8, camprev: 6, camnext: 7, speedToggle: 5 };
 
         function loadSettings() {
             if (localStorage.getItem('nemesis_cams')) camNames = JSON.parse(localStorage.getItem('nemesis_cams'));
             if (localStorage.getItem('nemesis_water')) WATER_FACTOR = parseFloat(localStorage.getItem('nemesis_water'));
-            if (localStorage.getItem('nemesis_gpbinds')) gpBinds = JSON.parse(localStorage.getItem('nemesis_gpbinds'));
+            
+            if (localStorage.getItem('nemesis_gpbinds')) {
+                let saved = JSON.parse(localStorage.getItem('nemesis_gpbinds'));
+                if(saved.precision !== undefined) {
+                    localStorage.setItem('nemesis_gpbinds', JSON.stringify(gpBinds));
+                } else {
+                    gpBinds = saved;
+                }
+            }
 
             if (localStorage.getItem('nemesis_bind1')) document.getElementById('bind-task1').value = localStorage.getItem('nemesis_bind1');
             if (localStorage.getItem('nemesis_bind2')) document.getElementById('bind-task2').value = localStorage.getItem('nemesis_bind2');
 
-            // Set UI buttons
             if (document.getElementById('btn-bind-sol1')) {
                 document.getElementById('btn-bind-sol1').innerText = `BTN ${gpBinds.sol1}`;
                 document.getElementById('btn-bind-sol2').innerText = `BTN ${gpBinds.sol2}`;
@@ -1298,7 +1368,9 @@
                 document.getElementById('btn-bind-cross').innerText = `BTN ${gpBinds.cross}`;
                 document.getElementById('btn-bind-camprev').innerText = `BTN ${gpBinds.camprev}`;
                 document.getElementById('btn-bind-camnext').innerText = `BTN ${gpBinds.camnext}`;
-                document.getElementById('btn-bind-precision').innerText = `BTN ${gpBinds.precision}`;
+                if(document.getElementById('btn-bind-speedToggle')) {
+                    document.getElementById('btn-bind-speedToggle').innerText = `BTN ${gpBinds.speedToggle}`;
+                }
             }
 
             for (let i = 0; i < 6; i++) {
@@ -1306,6 +1378,59 @@
                 if (document.getElementById(`btn-cam-${i + 1}`)) document.getElementById(`btn-cam-${i + 1}`).innerText = camNames[i];
             }
             document.getElementById('input-water-factor').value = WATER_FACTOR;
+        }
+
+        let globalConfigObj = {};
+        function loadGlobalConfig() {
+            fetch(`http://${PI_IP}:8000/api/config`)
+                .then(r => r.json())
+                .then(data => {
+                    globalConfigObj = data;
+                    if(data.motors) {
+                        document.getElementById('cfg-m-fl').value = data.motors.FL || "";
+                        document.getElementById('cfg-m-fr').value = data.motors.FR || "";
+                        document.getElementById('cfg-m-rl').value = data.motors.RL || "";
+                        document.getElementById('cfg-m-rr').value = data.motors.RR || "";
+                        document.getElementById('cfg-m-vl').value = data.motors.VL || "";
+                        document.getElementById('cfg-m-vr').value = data.motors.VR || "";
+                    }
+                    if(data.network) {
+                        document.getElementById('cfg-net-ip').value = data.network.pi_ip || "";
+                        document.getElementById('cfg-net-port').value = data.network.udp_port || "";
+                    }
+                    if(data.serial) {
+                        document.getElementById('cfg-ser-port').value = data.serial.port || "";
+                        document.getElementById('cfg-ser-baud').value = data.serial.baudrate || "";
+                    }
+                }).catch(e => console.error("Could not fetch global config"));
+        }
+
+        function saveGlobalConfig() {
+            if(Object.keys(globalConfigObj).length === 0) return alert("System hasn't fetched config yet");
+            if(!globalConfigObj.motors) globalConfigObj.motors = {};
+            globalConfigObj.motors.FL = parseInt(document.getElementById('cfg-m-fl').value) || 0;
+            globalConfigObj.motors.FR = parseInt(document.getElementById('cfg-m-fr').value) || 0;
+            globalConfigObj.motors.RL = parseInt(document.getElementById('cfg-m-rl').value) || 0;
+            globalConfigObj.motors.RR = parseInt(document.getElementById('cfg-m-rr').value) || 0;
+            globalConfigObj.motors.VL = parseInt(document.getElementById('cfg-m-vl').value) || 0;
+            globalConfigObj.motors.VR = parseInt(document.getElementById('cfg-m-vr').value) || 0;
+            
+            if(!globalConfigObj.network) globalConfigObj.network = {};
+            globalConfigObj.network.pi_ip = document.getElementById('cfg-net-ip').value;
+            globalConfigObj.network.udp_port = parseInt(document.getElementById('cfg-net-port').value) || 0;
+            
+            if(!globalConfigObj.serial) globalConfigObj.serial = {};
+            globalConfigObj.serial.port = document.getElementById('cfg-ser-port').value;
+            globalConfigObj.serial.baudrate = parseInt(document.getElementById('cfg-ser-baud').value) || 0;
+
+            fetch(`http://${PI_IP}:8000/api/config`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(globalConfigObj)
+            }).then(r => r.json()).then(data => {
+                if(data.status) alert("Database updated successfully! Some changes require server restart.");
+                else alert("Error updating database: " + data.error);
+            }).catch(e => alert("Network error."));
         }
 
         function saveSettings() {
@@ -1323,9 +1448,8 @@
             for (let i = 0; i < 6; i++) {
                 if (document.getElementById(`btn-cam-${i + 1}`)) document.getElementById(`btn-cam-${i + 1}`).innerText = camNames[i];
             }
-            // Update active label
             setFocus(currentCamId);
-            alert("Settings Saved!");
+            alert("Local UI Settings Saved!");
         }
 
         function zeroIMU() {
@@ -1334,7 +1458,8 @@
             alert(`IMU Zeroed successfully. New Offsets -> Pitch: ${pitch_offset.toFixed(2)}, Roll: ${roll_offset.toFixed(2)}`);
         }
 
-        loadSettings(); // boot
+        loadSettings(); // boot UI
+        loadGlobalConfig(); // load DB
 
         let ws;
         let isArmed = false;
@@ -1673,18 +1798,23 @@
                     sendControl(0, 0, 0, 0, 0, 0, 0);
                     updateAxisUI('surge', 0); updateAxisUI('sway', 0); updateAxisUI('heave', 0); updateAxisUI('yaw', 0); updateAxisUI('speed', 0, true);
                 } else {
-                    let r2_val = gp.buttons[7] ? gp.buttons[7].value : 0;
-                    let speed = 0.5 + (r2_val * 0.5);
-                    if (gp.buttons[gpBinds.precision]?.pressed) {
-                        speed = speed * 0.3; // Precision Mode (L2)
-                        document.getElementById('precision-overlay').style.display = 'block';
-                    } else {
-                        document.getElementById('precision-overlay').style.display = 'none';
-                    }
-                    const surge = applyDeadzone(-(gp.axes[1] || 0)) * INV_SURGE * speed;
-                    const sway = applyDeadzone((gp.axes[0] || 0)) * INV_SWAY * speed;
-                    const yaw = applyDeadzone((gp.axes[2] || 0)) * INV_YAW * speed;
-                    const heave = applyDeadzone(-(gp.axes[3] || 0)) * INV_HEAVE * speed;
+                    let speed = gp.buttons[gpBinds.speedToggle]?.pressed ? 1.0 : 0.50;
+                    
+                    let surgeRaw = 0; // Disabled Left Analog Y as requested
+                    if(gp.buttons[12]?.pressed) surgeRaw = 1.0;  // D-Pad Up
+                    if(gp.buttons[13]?.pressed) surgeRaw = -1.0; // D-Pad Down
+                    
+                    let yawRaw = 0;   // Disabled Left Analog X as requested
+                    if(gp.buttons[14]?.pressed) yawRaw = -1.0;   // D-Pad Left
+                    if(gp.buttons[15]?.pressed) yawRaw = 1.0;    // D-Pad Right
+                    
+                    let swayRaw = (gp.axes[2] || 0);   // Restored Right Analog X
+                    let heaveRaw = -(gp.axes[3] || 0); // Restored Right Analog Y (Inverted so UP is positive)
+
+                    const surge = applyDeadzone(surgeRaw) * INV_SURGE * speed;
+                    const sway = applyDeadzone(swayRaw) * INV_SWAY * speed;
+                    const yaw = applyDeadzone(yawRaw) * INV_YAW * speed;
+                    const heave = applyDeadzone(heaveRaw) * INV_HEAVE * speed;
 
                     updateAxisUI('surge', surge); updateAxisUI('sway', sway); updateAxisUI('heave', heave); updateAxisUI('yaw', yaw); updateAxisUI('speed', speed, true);
 
@@ -1726,168 +1856,127 @@
         controlLoop();
 
         // ==========================================
-        // PHOTOGRAMMETRY LOGIC (TASK 1)
+        // MULTI-CAMERA GRID & BANDWIDTH CONTROL
         // ==========================================
-        const photoCanvas = document.getElementById('photo-canvas');
-        const ctx = photoCanvas.getContext('2d');
-        let measurePoints = [];
-        let rImageScaleX = 1.0, rImageScaleY = 1.0;
-        let isSnapshotActive = false;
-
-        function clearCanvas() {
-            ctx.clearRect(0, 0, photoCanvas.width, photoCanvas.height);
-            measurePoints = [];
-            isSnapshotActive = false;
-            document.getElementById('canvas-placeholder').style.display = 'block';
-            document.getElementById('btn-evidence').style.display = 'none';
-        }
-
-        function takeSnapshot() {
-            clearCanvas();
-            document.getElementById('btn-snapshot').innerText = "LOADING...";
-
-            fetch(`http://${PI_IP}:8000/api/snapshot`)
-                .then(res => res.json())
-                .then(data => {
-                    if (data.error) {
-                        alert(data.error);
-                        document.getElementById('btn-snapshot').innerText = "1. SNAPSHOT & FREEZE (CAM 1)";
-                        return;
-                    }
-
-                    let img = new Image();
-                    img.onload = () => {
-                        document.getElementById('canvas-placeholder').style.display = 'none';
-                        // We match canvas resolution to the image so mouse coordinates precisely match backend pixels
-                        photoCanvas.width = img.width;
-                        photoCanvas.height = img.height;
-
-                        ctx.drawImage(img, 0, 0, img.width, img.height);
-                        isSnapshotActive = true;
-                        measurePoints = [];
-                    };
-                    img.src = data.image;
-                    document.getElementById('btn-snapshot').innerText = "1. SNAPSHOT & FREEZE (CAM 1)";
-                }).catch(e => {
-                    alert("Failed to connect to API.");
-                    document.getElementById('btn-snapshot').innerText = "1. SNAPSHOT & FREEZE (CAM 1)";
-                });
-        }
-
-        photoCanvas.addEventListener('mousedown', function (e) {
-            if (!isSnapshotActive || measurePoints.length >= 2) return;
-
-            const rect = photoCanvas.getBoundingClientRect();
-            // Important: map visual layout click coordinate to actual canvas internal pixel coordinate
-            const scaleX = photoCanvas.width / rect.width;
-            const scaleY = photoCanvas.height / rect.height;
-
-            let vx = (e.clientX - rect.left) * scaleX;
-            let vy = (e.clientY - rect.top) * scaleY;
-
-            measurePoints.push({ x: vx, y: vy });
-
-            // Draw crosshair indicator
-            ctx.strokeStyle = '#00e5ff';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(vx, vy, 4, 0, 2 * Math.PI);
-            ctx.stroke();
-
-            if (measurePoints.length === 2) {
-                // Draw connecting line
-                ctx.beginPath();
-                ctx.moveTo(measurePoints[0].x, measurePoints[0].y);
-                ctx.lineTo(measurePoints[1].x, measurePoints[1].y);
-                ctx.strokeStyle = '#ff3366';
-                ctx.lineWidth = 3;
-                ctx.stroke();
-
-                fetch(`http://${PI_IP}:8000/api/measure`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        x1: measurePoints[0].x, y1: measurePoints[0].y,
-                        x2: measurePoints[1].x, y2: measurePoints[1].y
-                    })
-                }).then(r => r.json()).then(data => {
-                    if (data.error) { alert(data.error); measurePoints = []; return; }
-
-                    let final_dist = (data.distance_cm * WATER_FACTOR).toFixed(2);
-                    let dateStr = new Date().toLocaleString();
-
-                    // Stamp Data Background
-                    ctx.fillStyle = 'rgba(0,0,0,0.85)';
-                    ctx.fillRect(10, 10, 310, 90);
-                    ctx.strokeStyle = '#00e5ff';
-                    ctx.strokeRect(10, 10, 310, 90);
-
-                    // Map Text Overlays
-                    ctx.fillStyle = '#00e5ff';
-                    ctx.font = 'bold 16px Courier New';
-                    ctx.fillText(`TEAM NEMESIS - MATE 2026`, 20, 30);
-
-                    ctx.fillStyle = '#fff';
-                    ctx.font = '12px Courier New';
-                    ctx.fillText(dateStr, 20, 50);
-
-                    ctx.fillStyle = '#ffcc00';
-                    ctx.fillText(`RAW SENSOR: ${data.distance_cm.toFixed(2)} cm`, 20, 70);
-
-                    ctx.fillStyle = '#00ff66';
-                    ctx.font = 'bold 18px Courier New';
-                    ctx.fillText(`CM FINAL: ${final_dist} cm`, 20, 90);
-
-                    // Draw text near the center of the line
-                    ctx.fillStyle = '#000';
-                    let midX = (measurePoints[0].x + measurePoints[1].x) / 2;
-                    let midY = (measurePoints[0].y + measurePoints[1].y) / 2 - 10;
-                    ctx.fillRect(midX - 10, midY - 15, 100, 20);
-                    ctx.fillStyle = '#fff';
-                    ctx.font = 'bold 14px Courier New';
-                    ctx.fillText(`${final_dist} cm`, midX, midY);
-
-                    document.getElementById('btn-evidence').style.display = 'block';
-                });
-            }
-        });
-
-        function saveEvidence() {
-            let link = document.createElement('a');
-            link.download = `NEMESIS_CoralMeasurement_${Date.now()}.png`;
-            link.href = photoCanvas.toDataURL("image/png");
-            link.click();
-        }
-
-        function generatePointCloud() {
-            let btn = document.getElementById('btn-ply');
-            let originalText = btn.innerText;
-            btn.innerText = "GENERATING 3D MODEL (WAIT)...";
-            btn.style.color = "var(--warning-color)";
-            btn.disabled = true;
-
-            fetch(`http://${PI_IP}:8000/api/export_model`, {
+        
+        function toggleCamBandwidth(camId, btnElement) {
+            let isPaused = btnElement.getAttribute('data-paused') === 'true';
+            let newState = isPaused ? 'resume' : 'pause';
+            btnElement.innerText = isPaused ? 'LOADING...' : 'WAIT...';
+            
+            fetch(`http://${PI_IP}:8000/api/camera/toggle`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ water_factor: WATER_FACTOR })
+                body: JSON.stringify({ camera_id: camId, state: newState })
             }).then(r => r.json()).then(data => {
-                btn.disabled = false;
-                btn.innerText = originalText;
-                btn.style.color = "var(--accent-color)";
-                if (data.error) { alert(data.error); return; }
-
-                alert(`SUCCESS! 3D Model Generated.\nTotal Spatial Points: ${data.points}\nDownloading file: ${data.file}\n(Open in Windows 3D Viewer or MeshLab)`);
-                let link = document.createElement('a');
-                link.href = `http://${PI_IP}:8000/api/download_model/${data.file}`;
-                link.download = data.file;
-                link.click();
+                if(data.error) { alert(data.error); return; }
+                if (newState === 'pause') {
+                    btnElement.innerText = '▶ RESUME STREAM';
+                    btnElement.setAttribute('data-paused', 'true');
+                    btnElement.style.color = "var(--success-color)";
+                    btnElement.style.borderColor = "var(--success-color)";
+                    document.querySelectorAll(`.cam-img-${camId}`).forEach(img => img.src = "");
+                } else {
+                    btnElement.innerText = '⏸ PAUSE STREAM';
+                    btnElement.setAttribute('data-paused', 'false');
+                    btnElement.style.color = "var(--warning-color)";
+                    btnElement.style.borderColor = "var(--warning-color)";
+                    document.querySelectorAll(`.cam-img-${camId}`).forEach(img => img.src = `http://${PI_IP}:8000/stream/${camId}?t=${Date.now()}`);
+                }
             }).catch(e => {
-                alert("Generation failed. Is the backend offline?");
-                btn.disabled = false;
-                btn.innerText = originalText;
-                btn.style.color = "var(--accent-color)";
+                alert("Failed to toggle stream.");
+                btnElement.innerText = isPaused ? '▶ RESUME STREAM' : '⏸ PAUSE STREAM';
             });
         }
+
+        function toggleGridFullscreen() {
+            const grid = document.getElementById('grid-container');
+            if (!document.fullscreenElement) {
+                grid.requestFullscreen().catch(err => {
+                    alert(`Error attempting to enable fullscreen: ${err.message}`);
+                });
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        function applyGrid() {
+            const grid = document.getElementById('grid-container');
+            const layout = document.getElementById('grid-layout-select').value;
+            grid.innerHTML = '';
+            
+            if (layout === "1") { grid.style.gridTemplateColumns = "1fr"; grid.style.gridTemplateRows = "1fr"; }
+            else if (layout === "2") { grid.style.gridTemplateColumns = "1fr 1fr"; grid.style.gridTemplateRows = "1fr"; }
+            else if (layout === "3") { grid.style.gridTemplateColumns = "1fr 1fr"; grid.style.gridTemplateRows = "1fr 1fr"; }
+            else if (layout === "4") { grid.style.gridTemplateColumns = "1fr 1fr"; grid.style.gridTemplateRows = "1fr 1fr"; }
+            else if (layout === "6") { grid.style.gridTemplateColumns = "1fr 1fr 1fr"; grid.style.gridTemplateRows = "1fr 1fr"; }
+            
+            let count = parseInt(layout);
+            for(let i=1; i<=count; i++) {
+                let defCam = (i <= 6) ? i : 1;
+                let cell = document.createElement('div');
+                cell.style.cssText = "position:relative; background:#111; border:1px solid #333; display:flex; flex-direction:column;";
+                if(layout === "3" && i === 3) {
+                    cell.style.gridColumn = "1 / span 2";
+                }
+                
+                let header = document.createElement('div');
+                header.style.cssText = "padding:5px; background:#0d1a2b; display:flex; justify-content:space-between; align-items:center;";
+                
+                let sel = document.createElement('select');
+                sel.className = 'settings-input';
+                sel.style.width = '120px'; sel.style.padding = '4px'; sel.style.fontSize = '12px';
+                for(let c=1; c<=6; c++) {
+                    let opt = document.createElement('option');
+                    opt.value = c; opt.innerText = camNames[c-1];
+                    if(c === defCam) opt.selected = true;
+                    sel.appendChild(opt);
+                }
+                
+                let toggleBtn = document.createElement('button');
+                toggleBtn.className = 'reset-timer-btn';
+                toggleBtn.style.cssText = 'padding:4px 8px; font-weight:bold; color:var(--warning-color); border-color:var(--warning-color);';
+                toggleBtn.innerText = '⏸ PAUSE STREAM';
+                toggleBtn.setAttribute('data-paused', 'false');
+                toggleBtn.onclick = function() { toggleCamBandwidth(parseInt(sel.value), toggleBtn); };
+                
+                header.appendChild(sel);
+                header.appendChild(toggleBtn);
+                
+                let imgContainer = document.createElement('div');
+                imgContainer.style.cssText = "flex-grow:1; position:relative; overflow:hidden;";
+                
+                let img = document.createElement('img');
+                img.src = `http://${PI_IP}:8000/stream/${defCam}`;
+                img.style.cssText = "position:absolute; top:0; left:0; width:100%; height:100%; object-fit:contain; cursor:pointer;";
+                img.className = `cam-img-${defCam}`;
+                img.title = "Double click to fullscreen cell";
+                img.ondblclick = function() {
+                    if (!document.fullscreenElement) {
+                        cell.requestFullscreen().catch(e => console.error(e));
+                    } else {
+                        document.exitFullscreen();
+                    }
+                };
+                
+                sel.onchange = function() {
+                    img.src = `http://${PI_IP}:8000/stream/${sel.value}`;
+                    img.className = `cam-img-${sel.value}`;
+                    toggleBtn.innerText = '⏸ PAUSE STREAM';
+                    toggleBtn.setAttribute('data-paused', 'false');
+                    toggleBtn.style.color = "var(--warning-color)";
+                    toggleBtn.style.borderColor = "var(--warning-color)";
+                };
+                
+                imgContainer.appendChild(img);
+                cell.appendChild(header);
+                cell.appendChild(imgContainer);
+                grid.appendChild(cell);
+            }
+        }
+        
+        // Init default grid on load just to show something
+        setTimeout(applyGrid, 1000);
 
         let aiEnabled = false;
         function toggleAI() {

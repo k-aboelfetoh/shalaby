@@ -40,33 +40,18 @@ const int MAX_OFFSET = 400;
 float current_pwm[6] = {1500, 1500, 1500, 1500, 1500, 1500};
 float target_pwm[6] = {1500, 1500, 1500, 1500, 1500, 1500};
 const float MAX_ACCEL =
-    5.0; // Maximum PWM change per cycle (Soft start aggressiveness)
+    25.0; // Maximum PWM change per cycle (Soft start aggressiveness)
 
 // ==========================================
-// IMU & PID AUTO-LEVELING
+// IMU
 // ==========================================
 Adafruit_MPU6050 mpu;
 bool imu_connected = false;
 
-// PID Variables - Split for Auto-Leveling (Roll) and Heading Hold (Yaw)
-float Roll_Kp = 2.0;
-float Roll_Ki = 0.0;
-float Roll_Kd = 1.0;
-float Yaw_Kp = 1.5;
-float Yaw_Ki = 0.0;
-float Yaw_Kd = 0.5;
-
-float roll_error = 0, pitch_error = 0, yaw_error = 0;
-float roll_i = 0, pitch_i = 0, yaw_i = 0;
-float last_roll_error = 0, last_pitch_error = 0, last_yaw_error = 0;
-
 float current_roll = 0.0;
 float current_pitch = 0.0;
 float current_yaw = 0.0;
-float target_yaw = 0.0;
-bool yaw_locked = false;
 
-unsigned long last_pid_time = 0;
 unsigned long last_imu_time = 0;
 
 // ==========================================
@@ -182,6 +167,10 @@ void updateIMU() {
 }
 
 void sendTelemetry() {
+  // Only send telemetry if actively receiving data to prevent TX buffer fill
+  if (millis() - lastRecvTime > 1000)
+    return;
+
   // Optional: Send data back to Server (Roll, Pitch, IMU Status)
   // Format: Header + Roll + Pitch + Status + Footer (12 bytes)
   if (millis() - lastSendTime > 100) { // 10 Hz
@@ -253,64 +242,9 @@ void loop() {
           digitalWrite(pinSol2, (sols & 0x02) ? LOW : HIGH);
 
           // ==========================================
-          // PID CALCULATION
+          // NO PID - DIRECT MAP
           // ==========================================
-          float roll_correction = 0;
-          float pitch_correction = 0;
-          float yaw_correction = yaw; // Default to manual yaw
-
-          if (pid_enable && imu_connected) {
-            unsigned long now = millis();
-            float dt = (now - last_pid_time) / 1000.0;
-            if (dt > 0) {
-              // Auto-Leveling (Roll)
-              roll_error = 0.0 - current_roll; // Target 0 deg
-              roll_i += roll_error * dt;
-              float roll_d = (roll_error - last_roll_error) / dt;
-              roll_correction = (Roll_Kp * roll_error) + (Roll_Ki * roll_i) +
-                                (Roll_Kd * roll_d);
-              last_roll_error = roll_error;
-
-              // Pitch (Calculated but unused due to thruster config)
-              pitch_error = 0.0 - current_pitch;
-              pitch_i += pitch_error * dt;
-              float pitch_d = (pitch_error - last_pitch_error) / dt;
-              pitch_correction = (Roll_Kp * pitch_error) + (Roll_Ki * pitch_i) +
-                                 (Roll_Kd * pitch_d);
-              last_pitch_error = pitch_error;
-
-              // Heading Hold (Yaw)
-              if (abs(yaw) <
-                  0.05) { // User is driving straight, no intentional rotation
-                if (!yaw_locked) {
-                  target_yaw = current_yaw; // Lock onto current heading
-                  yaw_locked = true;
-                  yaw_i = 0; // Reset windup
-                }
-                yaw_error = target_yaw - current_yaw;
-                yaw_i += yaw_error * dt;
-                float yaw_d = (yaw_error - last_yaw_error) / dt;
-                yaw_correction =
-                    (Yaw_Kp * yaw_error) + (Yaw_Ki * yaw_i) + (Yaw_Kd * yaw_d);
-                last_yaw_error = yaw_error;
-
-                yaw_correction = constrain(yaw_correction / 100.0, -1.0, 1.0);
-              } else {
-                // User is actively rotating
-                yaw_locked = false;
-                yaw_correction = yaw; // Pass manual input
-              }
-            }
-            last_pid_time = now;
-
-            // Normalize Corrections
-            roll_correction = constrain(roll_correction / 100.0, -1.0, 1.0);
-          } else {
-            roll_i = 0;
-            pitch_i = 0;
-            yaw_i = 0;
-            yaw_locked = false;
-          }
+          float yaw_correction = yaw; // Manual yaw only
 
           // ==========================================
           // VECTORED MIXING MATRIX
@@ -324,11 +258,9 @@ void loop() {
           target_pwm[3] =
               STOP_PWM + (+surge + sway - yaw_correction) * MAX_OFFSET; // RR
 
-          // Vertical Matrix (Heave + Roll PID)
-          target_pwm[4] = STOP_PWM + (heave * MAX_OFFSET) +
-                          (roll_correction * MAX_OFFSET); // VL
-          target_pwm[5] = STOP_PWM + (heave * MAX_OFFSET) -
-                          (roll_correction * MAX_OFFSET); // VR
+          // Vertical Matrix (Heave only)
+          target_pwm[4] = STOP_PWM + (heave * MAX_OFFSET); // VL
+          target_pwm[5] = STOP_PWM + (heave * MAX_OFFSET); // VR
         }
       }
     }

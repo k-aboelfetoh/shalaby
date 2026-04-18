@@ -20,20 +20,15 @@ import base64
 import math
 from pydantic import BaseModel
 
-global_depth_data = None
 global_color_frame = None
-global_intrinsics = None
-global_depth_scale = 1.0
 
 global_ai_enabled = False
 global_crab_count = 0
 global_is_recording = False
 
-try:
-    import pyrealsense2 as rs
-    RS_ENABLED = True
-except ImportError:
-    RS_ENABLED = False
+RS_ENABLED = False
+STREAM_PROCS = {} # Keep track of mjpg_streamer processes to pause/resume
+STREAM_NODES = {} # Keep track of nodes
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
@@ -53,35 +48,42 @@ app.add_middleware(
 # ==========================================
 # 1. SMART ESP32 DETECTION
 # ==========================================
-def find_esp32_port():
-    ports = serial.tools.list_ports.comports()
-    for port in ports:
-        desc = port.description.lower()
-        hwid = port.hwid.lower()
-        if any(keyword in desc for keyword in ["cp210", "ch340", "uart", "usb-serial", "esp32"]) or \
-           any(keyword in hwid for keyword in ["cp210", "ch340", "10c4:ea60", "1a86:7523"]):
-            logger.info(f"Smart Detection: ESP32 found on {port.device} ({port.description})")
-            return port.device
+def find_esp32_port(verbose=False):
+    try:
+        ports = serial.tools.list_ports.comports()
+        for port in ports:
+            desc = port.description.lower()
+            hwid = port.hwid.lower()
+            if any(keyword in desc for keyword in ["cp210", "ch340", "uart", "usb-serial", "esp32"]) or \
+               any(keyword in hwid for keyword in ["cp210", "ch340", "10c4:ea60", "1a86:7523"]):
+                if verbose:
+                    logger.info(f"Smart Detection: ESP32 found on {port.device} ({port.description})")
+                return port.device
+    except Exception as e:
+        pass
     return None
 
 esp32_serial = None
 
-def init_serial():
+def init_serial(verbose=True):
     global esp32_serial
-    port = find_esp32_port()
+    port = find_esp32_port(verbose=verbose)
     if port:
         try:
             esp32_serial = serial.Serial(port, 115200, timeout=0.1)
             logger.info(f"Successfully connected to ESP32 on {port}")
         except Exception as e:
-            logger.error(f"Failed to open port {port}: {e}")
+            if verbose:
+                logger.error(f"Failed to open port {port}: {e}")
             esp32_serial = None
     else:
-        logger.warning("ESP32 NOT FOUND. Serial commands will be discarded. Please check USB connection.")
+        if verbose:
+            logger.warning("ESP32 NOT FOUND. Serial commands will be discarded. Please check USB connection.")
 
-init_serial()
+init_serial(verbose=True)
 
 def send_to_esp32(surge, sway, heave, yaw, arm, sols=0, pid_enable=0):
+    global esp32_serial
     if esp32_serial and esp32_serial.is_open:
         try:
             packet = struct.pack('<BffffBBBB', 0xA5, float(surge), float(sway), float(heave), float(yaw), int(arm), int(sols), int(pid_enable), 0x5A)
@@ -89,6 +91,11 @@ def send_to_esp32(surge, sway, heave, yaw, arm, sols=0, pid_enable=0):
             esp32_serial.flush()
         except Exception as e:
             logger.error(f"Error writing to serial: {e}")
+            try:
+                esp32_serial.close()
+            except:
+                pass
+            esp32_serial = None
 
 def stop_motors():
     logger.warning("Failsafe triggered: Stopping all motors.")
@@ -149,23 +156,24 @@ def scan_cameras():
             
         if not line.startswith('/dev/video'):
             device_name = line.lower()
-            if "usb" in device_name or "intel" in device_name or "realsense" in device_name:
-                is_valid_usb_device = True
-            else:
+            # Ignore Pi hardware blocks (ISP/codec) and generic loopbacks, accept anything else as a valid webcam
+            if "bcm2835" in device_name or "platform" in device_name or "loopback" in device_name:
                 is_valid_usb_device = False
+            else:
+                is_valid_usb_device = True
         else:
             if is_valid_usb_device:
-                if not realsense_node and ("realsense" in device_name or "intel" in device_name):
-                    realsense_node = line
-                else:
-                    if not any(n == line for n in standard_nodes):
-                        standard_nodes.append(line)
+                if not any(n == line for n in standard_nodes):
+                    standard_nodes.append(line)
                 is_valid_usb_device = False
 
     cam_id = 1
-    if realsense_node:
-        LOGICAL_CAM_MAP[cam_id] = realsense_node
-        cam_id += 1
+    global STREAM_PROCS, STREAM_NODES
+    
+    for proc in STREAM_PROCS.values():
+        if proc: proc.terminate()
+    STREAM_PROCS.clear()
+    STREAM_NODES.clear()
 
     for node in standard_nodes:
         if cam_id > 6:
@@ -173,16 +181,17 @@ def scan_cameras():
         
         port = 8080 + (cam_id - 1)
         LOGICAL_CAM_MAP[cam_id] = port
+        STREAM_NODES[cam_id] = node
         
-        # 800x600 (SVGA) @ 15fps with 90% quality for good clarity without saturating standard cameras
-        cmd = f"mjpg_streamer -i 'input_uvc.so -d {node} -r 800x600 -f 15 -m -q 90' -o 'output_http.so -w /usr/local/share/mjpg-streamer/www -p {port}' -b"
+        # Force foreground run so Python holds the PID, making pause/resume possible
+        cmd = ["mjpg_streamer", "-i", f"input_uvc.so -d {node} -r 640x480 -f 15 -m -q 90", "-o", f"output_http.so -w /usr/local/share/mjpg-streamer/www -p {port}"]
         
-        # Soft image configuration: decrease sharpness before starting the stream
-        subprocess.run(f"v4l2-ctl -d {node} --set-ctrl sharpness=10", shell=True)
+        subprocess.run(f"v4l2-ctl -d {node} --set-ctrl sharpness=10 2>/dev/null", shell=True)
         
-        subprocess.Popen(cmd, shell=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        STREAM_PROCS[cam_id] = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         
-        logger.info(f"Dynamically launched mjpg-streamer for {node} on port {port}")
+        logger.info(f"Launched mjpg-streamer for {node} on port {port} [PID {STREAM_PROCS[cam_id].pid}]")
+        time.sleep(0.5)
         cam_id += 1
         
     logger.info(f"Final Camera Map: {LOGICAL_CAM_MAP}")
@@ -198,10 +207,19 @@ async def websocket_endpoint(websocket: WebSocket):
     logger.info("WebSocket Client Connected.")
     
     async def send_telemetry():
+        last_esp_reconnect_time = 0
         while True:
+            # Smart auto-reconnect ESP32
+            global esp32_serial
+            if esp32_serial is None or not esp32_serial.is_open:
+                current_time = time.time()
+                if current_time - last_esp_reconnect_time > 2.0:
+                    init_serial(verbose=False)
+                    last_esp_reconnect_time = current_time
+                    
             cam_statuses = {}
             for logical_id, path in LOGICAL_CAM_MAP.items():
-                status = "ONLINE" if os.path.exists(path) else "OFFLINE"
+                status = "ONLINE" if isinstance(path, int) or os.path.exists(path) else "OFFLINE"
                 cam_statuses[str(logical_id)] = {"port": path, "status": status}
             
             esp_status = "ONLINE" if esp32_serial and esp32_serial.is_open else "OFFLINE"
@@ -210,13 +228,22 @@ async def websocket_endpoint(websocket: WebSocket):
             imu_pitch = 0.0
             imu_state = 0
             if esp_status == "ONLINE":
-                while esp32_serial.in_waiting >= 12:
-                    if esp32_serial.read(1) == b'\xB5':
-                        imu_data = esp32_serial.read(10)
-                        if imu_data[9] == 0x5B:
-                            imu_roll = struct.unpack('<f', imu_data[0:4])[0]
-                            imu_pitch = struct.unpack('<f', imu_data[4:8])[0]
-                            imu_state = imu_data[8]
+                try:
+                    while esp32_serial.in_waiting >= 11:
+                        if esp32_serial.read(1) == b'\xB5':
+                            imu_data = esp32_serial.read(10)
+                            if len(imu_data) == 10 and imu_data[9] == 0x5B:
+                                imu_roll = struct.unpack('<f', imu_data[0:4])[0]
+                                imu_pitch = struct.unpack('<f', imu_data[4:8])[0]
+                                imu_state = imu_data[8]
+                except Exception as e:
+                    logger.error(f"ESP32 Read Error: {e}")
+                    try:
+                        esp32_serial.close()
+                    except:
+                        pass
+                    esp32_serial = None
+                    esp_status = "OFFLINE"
             
             payload = {
                 "type": "diagnostic",
@@ -259,8 +286,26 @@ async def websocket_endpoint(websocket: WebSocket):
         telemetry_task.cancel()
 
 # ==========================================
-# 4. SYSTEM ENDPOINTS
+# 4. SYSTEM & CONFIG ENDPOINTS
 # ==========================================
+@app.get("/api/config")
+def get_config():
+    try:
+        with open("config.json", "r") as f:
+            return json.load(f)
+    except:
+        return {}
+
+@app.post("/api/config")
+async def save_config(request: Request):
+    try:
+        data = await request.json()
+        with open("config.json", "w") as f:
+            json.dump(data, f, indent=4)
+        return {"status": "Config saved successfully"}
+    except Exception as e:
+        return {"error": str(e)}
+
 @app.post("/api/ai/toggle")
 async def toggle_ai(req: dict):
     global global_ai_enabled
@@ -280,6 +325,21 @@ async def restart_system():
     stop_motors()
     os._exit(1)
     return {"status": "restarting"}
+
+@app.post("/api/reboot_pi")
+async def reboot_pi():
+    logger.critical("RASPBERRY PI HARD REBOOT INITIATED VIA API.")
+    stop_motors()
+    os.system("sudo reboot")
+    return {"status": "rebooting"}
+
+@app.get("/api/logs")
+async def get_logs():
+    try:
+        output = subprocess.check_output(["journalctl", "-u", "rov.service", "-n", "100", "--no-pager"]).decode("utf-8")
+        return {"logs": output}
+    except Exception as e:
+        return {"logs": f"Error fetching logs over SSH or Service not running: {e}\nIf running locally, journalctl might not be available."}
 
 def capture_video_task():
     global global_is_recording, global_color_frame
@@ -312,195 +372,57 @@ async def record_transect(background_tasks: BackgroundTasks):
     background_tasks.add_task(capture_video_task)
     return {"status": "Recording started for 30s"}
 
+@app.post("/api/camera/toggle")
+async def toggle_camera(req: dict):
+    cam_id = req.get("camera_id")
+    state = req.get("state")
+    if cam_id not in LOGICAL_CAM_MAP:
+        return {"error": "Invalid camera ID"}
+    
+    global STREAM_PROCS, STREAM_NODES
+    proc = STREAM_PROCS.get(cam_id)
+    
+    if state == "pause":
+        if proc:
+            proc.terminate()
+            proc.wait()
+            STREAM_PROCS[cam_id] = None
+            logger.info(f"Stream paused for CAM {cam_id} [Bandwidth saved]")
+    elif state == "resume":
+        if proc is None and cam_id in STREAM_NODES:
+            node = STREAM_NODES[cam_id]
+            port = LOGICAL_CAM_MAP[cam_id]
+            cmd = ["mjpg_streamer", "-i", f"input_uvc.so -d {node} -r 640x480 -f 15 -m -q 90", "-o", f"output_http.so -w /usr/local/share/mjpg-streamer/www -p {port}"]
+            STREAM_PROCS[cam_id] = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            logger.info(f"Stream resumed for CAM {cam_id} [PID {STREAM_PROCS[cam_id].pid}]")
+            
+    return {"status": "success", "camera_id": cam_id, "state": state}
+
 @app.get("/stream/{camera_id}")
 async def video_feed(camera_id: int, request: Request):
     if camera_id not in LOGICAL_CAM_MAP:
         return {"error": f"Camera {camera_id} is unplugged or unavailable."}
         
     mapped_val = LOGICAL_CAM_MAP[camera_id]
+    proc = STREAM_PROCS.get(camera_id)
     
-    # Fast Redirect for mjpg-streamer handles standard webcams dynamically
+    if proc is None:
+        # Prevent breaking image tags by returning a fast empty response to paused streams
+        return {"error": "Stream Paused."}
+        
     if isinstance(mapped_val, int):
         host_name = request.url.hostname
         if host_name in ["localhost", "127.0.0.1"]:
             host_name = request.client.host
         return RedirectResponse(url=f"http://{host_name}:{mapped_val}/?action=stream")
 
-    # If it is a string (RealSense), do the Python generator
-    if mapped_val and RS_ENABLED:
-        def generate_rs_frames():
-            logger.info("Initializing Intel RealSense Pipeline...")
-            pipeline = rs.pipeline()
-            config = rs.config()
-            config.enable_stream(rs.stream.color, 640, 480, rs.format.bgr8, 30)
-            config.enable_stream(rs.stream.depth, 640, 480, rs.format.z16, 30)
-            
-            try:
-                profile = pipeline.start(config)
-                global global_depth_scale
-                global_depth_scale = profile.get_device().first_depth_sensor().get_depth_scale()
-                
-                while True:
-                    frames = pipeline.wait_for_frames()
-                    color_frame = frames.get_color_frame()
-                    depth_frame = frames.get_depth_frame()
-                    if not color_frame or not depth_frame:
-                        continue
-                    
-                    global global_depth_data, global_color_frame, global_intrinsics
-                    global_color_frame = np.asanyarray(color_frame.get_data())
-                    global_depth_data = np.asanyarray(depth_frame.get_data())
-                    global_intrinsics = depth_frame.profile.as_video_stream_profile().intrinsics
-                    
-                    ret, buffer = cv2.imencode('.jpg', global_color_frame, [int(cv2.IMWRITE_JPEG_QUALITY), 70])
-                    if not ret:
-                        continue
-                    frame_bytes = buffer.tobytes()
-                    yield (b'--frame\r\n' b'Content-Type: image/jpeg\r\n\r\n' + frame_bytes + b'\r\n')
-                    time.sleep(0.01)
-            except Exception as e:
-                logger.error(f"RealSense Stream interrupted or missing: {e}.")
-            finally:
-                try:
-                    pipeline.stop()
-                except:
-                    pass
-
-        return StreamingResponse(generate_rs_frames(), media_type="multipart/x-mixed-replace; boundary=frame")
-    
-    return {"error": f"Camera {camera_id} handles Webcams externally via zero-latency mjpg-streamer."}
+    return {"error": "Invalid mapped value entirely"}
 
 
 # ==========================================
-# PHASE 4: PHOTOGRAMMETRY AI / MEASUREMENT
+# PHASE 4: SNAPSHOT / RECORDING MEASUREMENT
 # ==========================================
-class MeasurePoints(BaseModel):
-    x1: float
-    y1: float
-    x2: float
-    y2: float
 
-@app.get("/api/snapshot")
-async def take_snapshot():
-    if global_color_frame is None:
-        return {"error": "No frame available from RealSense."}
-        
-    def apply_underwater_color_correction(frame):
-        b, g, r = cv2.split(frame)
-        r = cv2.add(r, 40)
-        lab = cv2.cvtColor(cv2.merge((b, g, r)), cv2.COLOR_BGR2LAB)
-        l, a, bb = cv2.split(lab)
-        clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8,8))
-        cl = clahe.apply(l)
-        corrected = cv2.cvtColor(cv2.merge((cl, a, bb)), cv2.COLOR_LAB2BGR)
-        return corrected
-
-    frame = apply_underwater_color_correction(global_color_frame)
-    ret, buffer = cv2.imencode('.jpg', frame, [int(cv2.IMWRITE_JPEG_QUALITY), 100])
-    if not ret:
-        return {"error": "Failed to encode image."}
-    b64 = base64.b64encode(buffer).decode('utf-8')
-    return {"image": f"data:image/jpeg;base64,{b64}"}
-
-@app.post("/api/measure")
-async def measure_distance(pts: MeasurePoints):
-    if global_depth_data is None or global_intrinsics is None or not RS_ENABLED:
-        return {"error": "No depth data available or pyrealsense2>=2.54.1"}
-        
-    x1, y1 = int(pts.x1), int(pts.y1)
-    x2, y2 = int(pts.x2), int(pts.y2)
-    
-    h, w = global_depth_data.shape
-    x1 = max(0, min(w-1, x1)); y1 = max(0, min(h-1, y1))
-    x2 = max(0, min(w-1, x2)); y2 = max(0, min(h-1, y2))
-    
-    d1 = global_depth_data[y1, x1] * global_depth_scale
-    d2 = global_depth_data[y2, x2] * global_depth_scale
-    
-    if d1 <= 0 or d2 <= 0:
-        return {"error": "Invalid depth at click points (cannot read distance). Make sure object is in focus."}
-        
-    pt1 = rs.rs2_deproject_pixel_to_point(global_intrinsics, [x1, y1], d1)
-    pt2 = rs.rs2_deproject_pixel_to_point(global_intrinsics, [x2, y2], d2)
-    
-    dist_m = math.sqrt((pt1[0]-pt2[0])**2 + (pt1[1]-pt2[1])**2 + (pt1[2]-pt2[2])**2)
-    dist_cm = dist_m * 100.0
-    
-    return {"distance_cm": dist_cm}
-
-class ExportRequest(BaseModel):
-    water_factor: float = 1.33
-
-@app.post("/api/export_model")
-async def export_3d_model(req: ExportRequest):
-    if global_depth_data is None or global_intrinsics is None or global_color_frame is None:
-        return {"error": "Camera depth/color data not ready or connected."}
-        
-    try:
-        # numpy vectorized PLY construction for insane speed and custom scaling
-        depth_img = global_depth_data.copy()
-        color_img = global_color_frame.copy() 
-        
-        h, w = depth_img.shape
-        x, y = np.meshgrid(np.arange(w), np.arange(h))
-        x = x.flatten()
-        y = y.flatten()
-        
-        # APPLY WATER CORRECTION ALGORITHM DIRECTLY TO Z GEOMETRY
-        z = depth_img.flatten() * global_depth_scale * req.water_factor
-        
-        valid = z > 0
-        x = x[valid]
-        y = y[valid]
-        z = z[valid]
-        
-        fx = global_intrinsics.fx; fy = global_intrinsics.fy
-        ppx = global_intrinsics.ppx; ppy = global_intrinsics.ppy
-        
-        X = (x - ppx) * z / fx
-        Y = (y - ppy) * z / fy
-        Z = z
-        
-        colors = color_img.reshape(-1, 3)[valid]
-        R = colors[:, 2] # BGR to RGB
-        G = colors[:, 1]
-        B = colors[:, 0]
-        
-        filename = f"NEMESIS_CoralGarden_{int(time.time())}.ply"
-        filepath = os.path.join(os.path.dirname(__file__), filename)
-        
-        header = f"""ply
-format binary_little_endian 1.0
-element vertex {len(Z)}
-property float x
-property float y
-property float z
-property uchar red
-property uchar green
-property uchar blue
-end_header
-"""
-        dt = np.dtype([('x', 'f4'), ('y', 'f4'), ('z', 'f4'), ('r', 'u1'), ('g', 'u1'), ('b', 'u1')])
-        data = np.empty(len(Z), dtype=dt)
-        data['x'] = X; data['y'] = Y; data['z'] = Z
-        data['r'] = R; data['g'] = G; data['b'] = B
-        
-        with open(filepath, 'wb') as f:
-            f.write(header.encode('utf-8'))
-            f.write(data.tobytes())
-            
-        return {"status": "success", "file": filename, "points": len(Z)}
-        
-    except Exception as e:
-        logger.error(f"Failed to export 3D PLY: {e}")
-        return {"error": str(e)}
-
-@app.get("/api/download_model/{filename}")
-async def download_model(filename: str):
-    filepath = os.path.join(os.path.dirname(__file__), filename)
-    if os.path.exists(filepath):
-        return FileResponse(path=filepath, filename=filename, media_type='application/octet-stream')
-    return {"error": "File not found"}
 
 if __name__ == "__main__":
     logger.info("Starting Unified Fast Server on 0.0.0.0:8000")
